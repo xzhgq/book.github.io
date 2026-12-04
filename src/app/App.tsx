@@ -27,6 +27,7 @@ export function App() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [message, setMessage] = useState('');
   const [libraryNotice, setLibraryNotice] = useState('');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestDraft = useRef(draft);
   const latestEditorState = useRef(draftEditorState);
@@ -45,6 +46,11 @@ export function App() {
     void refreshProjects().finally(() => { if (active) setReady(true); });
     return () => { active = false; };
   }, [refreshProjects]);
+
+  useEffect(() => {
+    window.document.documentElement.dataset.theme = theme;
+    window.document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
   // Track the visual viewport without entering native fullscreen. The editor remains
   // in normal document flow so mobile keyboards can resize and scroll the page.
@@ -121,6 +127,57 @@ export function App() {
       input.value = '';
     }
   }
+  async function deleteProject(project: Project) {
+    if (!window.confirm('確定要刪除作品「' + project.title + '」及其所有章節、正文與版本紀錄嗎？此操作無法在介面中復原。')) return;
+    const timestamp = now();
+    await database.transaction('rw', [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots], async () => {
+      await database.projects.update(project.id, { deletedAt: timestamp, updatedAt: timestamp });
+      const projectSections = await database.sections.where('projectId').equals(project.id).toArray();
+      const sectionIds = projectSections.map((item) => item.id);
+      const docs = sectionIds.length ? await database.documents.where('sectionId').anyOf(sectionIds).toArray() : [];
+      const documentIds = docs.map((item) => item.id);
+      await database.sections.where('projectId').equals(project.id).modify({ deletedAt: timestamp, updatedAt: timestamp });
+      if (sectionIds.length) await database.documents.where('sectionId').anyOf(sectionIds).modify({ deletedAt: timestamp, updatedAt: timestamp });
+      await database.storyEntities.where('projectId').equals(project.id).modify({ deletedAt: timestamp, updatedAt: timestamp });
+      await database.storyRelations.where('projectId').equals(project.id).modify({ deletedAt: timestamp, updatedAt: timestamp });
+      if (documentIds.length) await database.snapshots.where('documentId').anyOf(documentIds).modify({ deletedAt: timestamp, updatedAt: timestamp });
+    });
+    if (activeProject?.id === project.id) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      setActiveProject(null); setActiveSection(null); setDocument(null); latestDocument.current = null;
+    }
+    await refreshProjects();
+    setLibraryNotice('已刪除作品「' + project.title + '」。');
+  }
+
+  async function deleteSection(section: StorySection) {
+    if (!activeProject) return;
+    if (sections.length <= 1) { setMessage('每部作品至少保留一個章節。'); return; }
+    if (!window.confirm('確定要刪除章節「' + section.title + '」及其正文與版本紀錄嗎？')) return;
+    if (activeSection?.id === section.id) await saveNow();
+    const timestamp = now();
+    const doc = await database.documents.where('sectionId').equals(section.id).first();
+    await database.transaction('rw', [database.sections, database.documents, database.snapshots], async () => {
+      await database.sections.update(section.id, { deletedAt: timestamp, updatedAt: timestamp });
+      if (doc) {
+        await database.documents.update(doc.id, { deletedAt: timestamp, updatedAt: timestamp });
+        await database.snapshots.where('documentId').equals(doc.id).modify({ deletedAt: timestamp, updatedAt: timestamp });
+      }
+    });
+    const remaining = sections.filter((item) => item.id !== section.id);
+    setSections(remaining);
+    if (activeSection?.id === section.id) {
+      const next = remaining[0];
+      const nextDoc = await database.documents.where('sectionId').equals(next.id).first();
+      const manuscript: ManuscriptDocument = nextDoc ?? { id: id(), sectionId: next.id, revision: 0, editorState: '', plainText: '', wordCount: 0, createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
+      if (!nextDoc) await database.documents.add(manuscript);
+      latestDocument.current = manuscript; latestDraft.current = manuscript.plainText; latestEditorState.current = manuscript.editorState;
+      setActiveSection(next); setDocument(manuscript); setDraft(manuscript.plainText); setDraftEditorState(manuscript.editorState);
+      setSaveState('saved'); setEditorGeneration((value) => value + 1);
+    }
+    setMessage('已刪除章節「' + section.title + '」。');
+  }
+
   async function createProject() {
     const title = newProjectTitle.trim();
     if (!title) return;
@@ -315,16 +372,14 @@ export function App() {
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
           <div className="writing-actions">
             <button className="quiet-button" onClick={() => void openSnapshotHistory()}>版本</button>
-            <button className="quiet-button snapshot-button" onClick={() => setFocusMode((value) => !value)}>{focusMode ? '退出專注' : '專注寫作'}</button>
+            <button className="quiet-button snapshot-button" onClick={() => setFocusMode((value) => !value)}>{focusMode ? '退出專注' : '專注寫作'}</button><button className="theme-toggle compact" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button>
           </div>
         </header>
         <div className="writing-layout">
           <aside className="chapter-rail" aria-label="章節列表">
             <div className="rail-heading"><span>章節</span><span>{sections.length}</span></div>
             <nav>{sections.map((section, index) => (
-              <button key={section.id} className={section.id === activeSection.id ? 'chapter-link active' : 'chapter-link'} onClick={() => void openSection(section)}>
-                <small>{String(index + 1).padStart(2, '0')}</small><span>{section.title}</span>
-              </button>
+              <div className="chapter-row" key={section.id}><button className={section.id === activeSection.id ? 'chapter-link active' : 'chapter-link'} onClick={() => void openSection(section)}><small>{String(index + 1).padStart(2, '0')}</small><span>{section.title}</span></button><button className="delete-inline" aria-label="刪除章節" onClick={() => void deleteSection(section)}>×</button></div>
             ))}</nav>
             <form className="add-chapter" onSubmit={(event) => { event.preventDefault(); void addChapter(); }}>
               <input aria-label="新章節名稱" value={chapterTitle} onChange={(event) => setChapterTitle(event.target.value)} placeholder="新章節名稱" />
@@ -378,7 +433,7 @@ export function App() {
 
   return (
     <main className="app-shell">
-      <header className="app-header"><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span></header>
+      <header className="app-header"><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button></header>
       <section className="desk" aria-labelledby="desk-title">
         <div className="desk-intro"><p className="eyebrow">YOUR WRITING DESK</p><h1 id="desk-title">回到你的故事。</h1><p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；或從一個新想法開始。</p></div>
         <form className="new-project" onSubmit={(event) => { event.preventDefault(); void createProject(); }}>
@@ -386,7 +441,7 @@ export function App() {
         </form>
         <section className="project-list" aria-labelledby="projects-title"><div className="section-heading"><h2 id="projects-title">你的作品</h2><div className="library-actions"><label className="import-backup">匯入備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label><span>{ready ? `${projects.length} 部` : '讀取中'}</span></div></div>{libraryNotice && <p className="library-notice" role="status">{libraryNotice}</p>}
           {!ready ? <p className="empty-state">正在整理你的書桌…</p> : projects.length === 0 ? <p className="empty-state">這裡還很安靜。建立第一部作品，讓故事有個起點。</p> :
-            <ul>{projects.map((project) => <li key={project.id}><button className="project-open" onClick={() => void openProject(project)}><span>{project.title}</span><small>開啟作品 →</small></button><button className="export-backup" onClick={() => void downloadPlainText(project)}>匯出 TXT</button><button className="export-backup" onClick={() => void downloadBackup(project)}>備份 JSON</button><time>{new Date(project.updatedAt).toLocaleDateString()}</time></li>)}</ul>}
+            <ul>{projects.map((project) => <li key={project.id}><button className="project-open" onClick={() => void openProject(project)}><span>{project.title}</span><small>開啟作品 →</small></button><button className="export-backup" onClick={() => void downloadPlainText(project)}>匯出 TXT</button><button className="export-backup" onClick={() => void downloadBackup(project)}>備份 JSON</button><button className="delete-project" onClick={() => void deleteProject(project)}>刪除</button><time>{new Date(project.updatedAt).toLocaleDateString()}</time></li>)}</ul>}
         </section>
       </section>
       <footer className="app-footer">作品預設保存在這台裝置。你的故事，由你掌握。</footer>
