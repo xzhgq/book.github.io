@@ -26,7 +26,7 @@ jobs:
           gunzip -c "$RUNNER_TEMP/rebuild-source.zip.gz" > "$RUNNER_TEMP/rebuild-source.zip"
           mkdir "$RUNNER_TEMP/rebuild-source"
           unzip -q "$RUNNER_TEMP/rebuild-source.zip" -d "$RUNNER_TEMP/rebuild-source"
-          rsync -a --delete --exclude='.git/' --exclude='.github/workflows/restore-source.yml' "$RUNNER_TEMP/rebuild-source/book.github.io-rebuild-independent-writing-studio/" ./
+          rsync -a --delete --exclude='.git/' --exclude='.github/' "$RUNNER_TEMP/rebuild-source/book.github.io-rebuild-independent-writing-studio/" ./
           rm -f rebuild-source.zip.gz.part*
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
