@@ -202,13 +202,13 @@ export function App() {
       const safeName = activeProject.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
       const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
       if (format === 'txt') {
-        const text = activeProject.title + chapters.map((chapter) => '\\n\\n' + chapter.title + '\\n\\n' + (byId.get(chapter.id) ?? '')).join('');
+        const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
         downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
       } else if (format === 'doc') {
         const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(activeProject.title) + '</title></head><body><h1>' + esc(activeProject.title) + '</h1>' +
-          chapters.map((chapter) => '<h2>' + esc(chapter.title) + '</h2><p>' + (byId.get(chapter.id) ?? '').split(/\\n{2,}/).map(esc).join('</p><p>') + '</p>').join('') +
+          chapters.map((chapter) => '<h2>' + esc(chapter.title) + '</h2><p>' + (byId.get(chapter.id) ?? '').split(/\n{2,}/).map(esc).join('</p><p>') + '</p>').join('') +
           '</body></html>';
-        downloadBlob(new Blob(['\\ufeff', html], { type: 'application/msword;charset=utf-8' }), safeName + '.doc');
+        downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }), safeName + '.doc');
       } else {
         const chapterFiles = chapters.map((chapter, index) => ({ name: 'text/chapter-' + (index + 1) + '.xhtml', title: chapter.title, body: byId.get(chapter.id) ?? '' }));
         const manifest = chapterFiles.map((file, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
@@ -219,7 +219,7 @@ export function App() {
           { name: 'META-INF/container.xml', content: '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
           { name: 'OEBPS/content.opf', content: '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="zh-Hant"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + activeProject.id + '</dc:identifier><dc:title>' + esc(activeProject.title) + '</dc:title><dc:language>zh-TW</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>' + manifest + '</manifest><spine>' + spine + '</spine></package>' },
           { name: 'OEBPS/nav.xhtml', content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>目錄</title></head><body><nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><h1>' + esc(activeProject.title) + '</h1><ol>' + nav + '</ol></nav></body></html>' },
-          ...chapterFiles.map((file) => ({ name: 'OEBPS/' + file.name, content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant"><head><title>' + esc(file.title) + '</title></head><body><h1>' + esc(file.title) + '</h1>' + file.body.split(/\\n{2,}/).map((p) => '<p>' + esc(p).replace(/\\n/g, '<br/>') + '</p>').join('') + '</body></html>' }))
+          ...chapterFiles.map((file) => ({ name: 'OEBPS/' + file.name, content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant"><head><title>' + esc(file.title) + '</title></head><body><h1>' + esc(file.title) + '</h1>' + file.body.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br/>') + '</p>').join('') + '</body></html>' }))
         ];
         downloadBlob(createStoredZip(files), safeName + '.epub');
       }
