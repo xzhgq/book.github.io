@@ -20,6 +20,7 @@ export function App() {
   const [chapterTitle, setChapterTitle] = useState('');
   const [newProjectTitle, setNewProjectTitle] = useState('');
   const [ready, setReady] = useState(false);
+  const [worksMenuOpen, setWorksMenuOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
@@ -469,10 +470,25 @@ export function App() {
     return (
       <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}`}>
         <header className="writing-header">
-          <button className="quiet-button back-button" onClick={() => { void saveNow(); writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>← 作品列表</button>
+          <button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
           <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="theme-toggle compact" aria-label="切換明暗主題" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button></div>
         </header>
+        {worksMenuOpen && <div className="works-menu-layer">
+          <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
+          <aside className="works-menu-drawer" aria-label="作品選單">
+            <div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div>
+            <div className="works-menu-current"><small>目前正在寫作</small><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
+            <div className="works-menu-list">
+              {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) =>
+                <button key={project.id} className={project.id === activeProject.id ? 'works-menu-item active' : 'works-menu-item'} onClick={() => { setWorksMenuOpen(false); if (project.id !== activeProject.id) void openProject(project); }}>
+                  <span>{project.title}</span><small>{project.id === activeProject.id ? '目前作品' : '繼續寫作 →'}</small>
+                </button>
+              )}
+            </div>
+            <button className="works-menu-create" onClick={() => { setWorksMenuOpen(false); writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>＋ 新增／管理作品</button>
+          </aside>
+        </div>}
         <div className="writing-layout">
           <aside className="chapter-rail" aria-label="章節列表">
             <div className="rail-heading"><span>章節</span><span>{sections.length}</span></div>
