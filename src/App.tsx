@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, makeId, type Project, type Chapter } from './db';
+import { db, makeId, type Project, type Chapter, type Manuscript } from './db';
 
 type Theme = 'light' | 'dark';
 export default function App(){
@@ -10,9 +10,9 @@ export default function App(){
  const [draft,setDraft]=useState('');
  const projects=useLiveQuery(()=>db.projects.orderBy('updatedAt').reverse().toArray(),[]) ?? [];
  const activeProject=projects.find(p=>p.id===activeProjectId) ?? null;
- const chapters=useLiveQuery(()=>activeProjectId?db.chapters.where('projectId').equals(activeProjectId).sortBy('order'):Promise.resolve([]),[activeProjectId]) ?? [];
+ const chapters=useLiveQuery<Chapter[]>(()=>activeProjectId?db.chapters.where('projectId').equals(activeProjectId).sortBy('order'):Promise.resolve([] as Chapter[]),[activeProjectId]) ?? [];
  const activeChapter=chapters.find(c=>c.id===activeChapterId) ?? null;
- const manuscript=useLiveQuery(()=>activeChapterId?db.manuscripts.where('chapterId').equals(activeChapterId).first():Promise.resolve(undefined),[activeChapterId]);
+ const manuscript=useLiveQuery<Manuscript | undefined>(()=>activeChapterId?db.manuscripts.where('chapterId').equals(activeChapterId).first():Promise.resolve(undefined),[activeChapterId]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('cm-theme',theme)},[theme]);
  useEffect(()=>{setDraft(manuscript?.content ?? '')},[manuscript?.id,manuscript?.updatedAt,activeChapterId]);
  useEffect(()=>{if(!activeChapterId||!activeChapter)return;const timer=window.setTimeout(()=>{void db.manuscripts.put({id:activeChapterId,chapterId:activeChapterId,content:draft,updatedAt:Date.now()});void db.chapters.update(activeChapterId,{updatedAt:Date.now()})},500);return()=>window.clearTimeout(timer)},[draft,activeChapterId]);
