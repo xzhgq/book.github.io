@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","./src/vite-env.d.ts","./src/app/App.tsx","./src/data/db/database.ts","./src/domain/entities/types.ts","./src/domain/services/backup.test.ts","./src/domain/services/backup.ts","./src/domain/services/textMetrics.test.ts","./src/domain/services/textMetrics.ts"],"errors":true,"version":"5.8.3"}

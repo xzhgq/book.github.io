@@ -1,3 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-export default defineConfig({ plugins: [react()], base: '/book.github.io/' });
+
+export default defineConfig({
+  base: '/book.github.io/',
+  plugins: [react()],
+  build: { sourcemap: true },
+});
