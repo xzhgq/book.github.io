@@ -216,33 +216,47 @@ export function App() {
     await openProject(project);
   }
 
-  async function openProject(project: Project) {
+  function writeEditorLocation(projectId?: string, sectionId?: string, replace = false) {
+    const url = new URL(window.location.href);
+    if (projectId && sectionId) {
+      url.searchParams.set('project', projectId);
+      url.searchParams.set('section', sectionId);
+    } else {
+      url.searchParams.delete('project');
+      url.searchParams.delete('section');
+    }
+    if (replace) window.history.replaceState({ writing: Boolean(projectId) }, '', url);
+    else window.history.pushState({ writing: Boolean(projectId) }, '', url);
+  }
+
+  async function openProject(project: Project, preferredSectionId?: string, updateAddress = true) {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     const items = await database.sections.where('projectId').equals(project.id).sortBy('sortKey');
     const liveSections = items.filter((item) => !item.deletedAt);
-    let first = liveSections[0];
-    if (!first) {
+    let selected = liveSections.find((item) => item.id === preferredSectionId) ?? liveSections[0];
+    if (!selected) {
       const timestamp = now();
-      first = { id: id(), projectId: project.id, parentId: null, kind: 'chapter', title: '第一章', sortKey: '000001', createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
-      await database.sections.add(first);
+      selected = { id: id(), projectId: project.id, parentId: null, kind: 'chapter', title: '第一章', sortKey: '000001', createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
+      await database.sections.add(selected);
     }
-    const found = await database.documents.where('sectionId').equals(first.id).first();
+    const found = await database.documents.where('sectionId').equals(selected.id).first();
     const manuscript: ManuscriptDocument = found ?? {
-      id: id(), sectionId: first.id, revision: 0, editorState: '', plainText: '',
+      id: id(), sectionId: selected.id, revision: 0, editorState: '', plainText: '',
       wordCount: 0, createdAt: now(), updatedAt: now(), schemaVersion: 1,
     };
     if (!found) await database.documents.add(manuscript);
     setActiveProject(project);
-    setSections(liveSections.length ? liveSections : [first]);
-    setActiveSection(first);
+    setSections(liveSections.length ? liveSections : [selected]);
+    setActiveSection(selected);
     setDocument(manuscript);
     setDraft(manuscript.plainText);
     setDraftEditorState(manuscript.editorState);
     setSaveState('saved');
     setMessage('');
+    if (updateAddress) writeEditorLocation(project.id, selected.id);
   }
 
-  async function openSection(section: StorySection) {
+  async function openSection(section: StorySection, updateAddress = true) {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await saveNow();
     const found = await database.documents.where('sectionId').equals(section.id).first();
@@ -256,6 +270,7 @@ export function App() {
     setDraft(manuscript.plainText);
     setDraftEditorState(manuscript.editorState);
     setSaveState('saved');
+    if (updateAddress && activeProject) writeEditorLocation(activeProject.id, section.id);
   }
 
   const saveNow = useCallback(async () => {
@@ -371,6 +386,36 @@ export function App() {
     setMessage('已從快照還原。');
   }
 
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const restoreFromAddress = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const projectId = params.get('project');
+      const sectionId = params.get('section');
+      if (!projectId || !sectionId) return;
+      try {
+        const project = await database.projects.get(projectId);
+        const section = await database.sections.get(sectionId);
+        if (cancelled) return;
+        if (project && !project.deletedAt && section && !section.deletedAt && section.projectId === project.id) {
+          await openProject(project, section.id, false);
+        } else {
+          writeEditorLocation(undefined, undefined, true);
+        }
+      } catch {
+        if (!cancelled) setLibraryNotice('無法恢復上次開啟的寫作頁，請從作品列表重新開啟。');
+      }
+    };
+    const handlePopState = () => { void restoreFromAddress(); };
+    void restoreFromAddress();
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [ready]);
+
   const wordCount = useMemo(() => countWords(draft), [draft]);
   const characterCount = countCharacters(draft);
   const dailyProgress = Math.max(0, characterCount - dailyBaseline);
@@ -412,7 +457,7 @@ export function App() {
     return (
       <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}`}>
         <header className="writing-header">
-          <button className="quiet-button back-button" onClick={() => { void saveNow(); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>← 作品列表</button>
+          <button className="quiet-button back-button" onClick={() => { void saveNow(); writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>← 作品列表</button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
           <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="theme-toggle compact" aria-label="切換明暗主題" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button></div>
         </header>
