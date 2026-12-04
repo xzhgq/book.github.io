@@ -73,7 +73,7 @@ export function ManuscriptEditor({ value, onChange, placeholder }: Props) {
       <div className="lexical-editor">
         <FormattingToolbar />
         <RichTextPlugin
-          contentEditable={<ContentEditable className="manuscript-input lexical-content" aria-label="故事正文" />}
+          contentEditable={<ContentEditable className="manuscript-input lexical-content" aria-label="故事正文" onClick={(event) => { if (event.currentTarget.isContentEditable) event.currentTarget.focus(); }} /> }
           placeholder={<div className="editor-placeholder">{placeholder}</div>}
           ErrorBoundary={LexicalErrorBoundary}
         />
