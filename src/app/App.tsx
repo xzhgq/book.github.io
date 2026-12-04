@@ -21,6 +21,15 @@ export function App() {
   const [newProjectTitle, setNewProjectTitle] = useState('');
   const [ready, setReady] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [toolPanel, setToolPanel] = useState<string | null>(null);
+  const [readingMode, setReadingMode] = useState(false);
+  const [fontFamily, setFontFamily] = useState('inherit');
+  const [fontSize, setFontSize] = useState(17);
+  const [dailyGoal, setDailyGoal] = useState(1000);
+  const [outlineText, setOutlineText] = useState('');
+  const [vocabulary, setVocabulary] = useState<string[]>([]);
+  const [vocabularyDraft, setVocabularyDraft] = useState('');
+  const formatHandler = useRef<((format: 'bold' | 'italic' | 'underline' | 'strikethrough') => void) | null>(null);
   const [showFocusChapters, setShowFocusChapters] = useState(false);
   const [snapshotHistory, setSnapshotHistory] = useState<Snapshot[]>([]);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
@@ -363,6 +372,27 @@ export function App() {
 
   const wordCount = useMemo(() => countWords(draft), [draft]);
   const characterCount = countCharacters(draft);
+  const toolStorageKey = (name: string) => `cloud-manuscript:${activeProject?.id ?? 'global'}:${name}`;
+  function saveToolPreference(name: string, value: unknown) {
+    try { window.localStorage.setItem(toolStorageKey(name), JSON.stringify(value)); } catch { setMessage('無法儲存設定，請檢查裝置儲存空間。'); }
+  }
+  function openTool(name: string) {
+    if (name === 'outline') setOutlineText(window.localStorage.getItem(toolStorageKey('outline')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('outline'))!) : '');
+    if (name === 'vocabulary') setVocabulary(window.localStorage.getItem(toolStorageKey('vocabulary')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('vocabulary'))!) : []);
+    if (name === 'goal') setDailyGoal(Number(window.localStorage.getItem(toolStorageKey('goal')) || 1000));
+    setToolPanel(name);
+  }
+  function replaceManuscriptText(next: string) {
+    latestDraft.current = next; latestEditorState.current = ''; setDraft(next); setDraftEditorState('');
+    setEditorGeneration((value) => value + 1);
+  }
+  function convertChinese(mode: 'simplified' | 'traditional') {
+    const pairs: Record<string, string> = mode === 'simplified'
+      ? { '後':'后','發':'发','現':'现','說':'说','這':'这','個':'个','們':'们','為':'为','與':'与','會':'会','學':'学','書':'书','寫':'写','體':'体','簡':'简','轉':'转','換':'换','詞':'词','語':'语','開':'开','關':'关','進':'进','還':'还','時':'时','間':'间','長':'长','點':'点','頭':'头','裡':'里','臺':'台','灣':'湾','國':'国','萬':'万','億':'亿','無':'无','對':'对','過':'过','從':'从','來':'来','東':'东','門':'门','問':'问','題':'题','實':'实','線':'线','網':'网','頁':'页','讀':'读','閱':'阅','聽':'听','見':'见','讓':'让','動':'动','靜':'静','記':'记','錄':'录','標':'标','準':'准','確':'确','選':'选','擇':'择','處':'处','輸':'输','儲':'储','檔':'档','刪':'删','復':'复','貼':'贴','編':'编','輯':'辑','創':'创','設':'设','關':'关','係':'系','組':'组','織':'织','場':'场','節':'节','構':'构','圖':'图','畫':'画','順':'顺','結':'结','變':'变','沒':'没','錯':'错','應':'应','該':'该','當':'当','總':'总','數':'数','據':'据','邊':'边','樣':'样' }
+      : { '后':'後','发':'發','现':'現','说':'說','这':'這','个':'個','们':'們','为':'為','与':'與','会':'會','学':'學','书':'書','写':'寫','体':'體','简':'簡','转':'轉','换':'換','词':'詞','语':'語','开':'開','关':'關','进':'進','还':'還','时':'時','间':'間','长':'長','点':'點','头':'頭','里':'裡','台':'臺','湾':'灣','国':'國','万':'萬','亿':'億','无':'無','对':'對','过':'過','从':'從','来':'來','东':'東','门':'門','问':'問','题':'題','实':'實','线':'線','网':'網','页':'頁','读':'讀','阅':'閱','听':'聽','见':'見','让':'讓','动':'動','静':'靜','记':'記','录':'錄','标':'標','准':'準','确':'確','选':'選','择':'擇','处':'處','输':'輸','储':'儲','档':'檔','删':'刪','复':'復','贴':'貼','编':'編','辑':'輯','创':'創','设':'設','关':'關','系':'係','组':'組','织':'織','场':'場','节':'節','构':'構','图':'圖','画':'畫','顺':'順','结':'結','变':'變','没':'沒','错':'錯','应':'應','该':'該','当':'當','总':'總','数':'數','据':'據','边':'邊','样':'樣' };
+    replaceManuscriptText(Array.from(draft).map((char) => pairs[char] ?? char).join(''));
+    setMessage(mode === 'simplified' ? '已轉為簡體（常用字對照，請檢查專有名詞）。' : '已轉為繁體（常用字對照，請檢查專有名詞）。');
+  }
 
   if (activeProject && activeSection) {
     return (
@@ -370,10 +400,7 @@ export function App() {
         <header className="writing-header">
           <button className="quiet-button back-button" onClick={() => { void saveNow(); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>← 作品列表</button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
-          <div className="writing-actions">
-            <button className="quiet-button" onClick={() => void openSnapshotHistory()}>版本</button>
-            <button className="quiet-button snapshot-button" onClick={() => setFocusMode((value) => !value)}>{focusMode ? '退出專注' : '專注寫作'}</button><button className="theme-toggle compact" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button>
-          </div>
+          <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="theme-toggle compact" aria-label="切換明暗主題" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button></div>
         </header>
         <div className="writing-layout">
           <aside className="chapter-rail" aria-label="章節列表">
@@ -387,7 +414,8 @@ export function App() {
             </form>
           </aside>
           <section className="manuscript" aria-label="正文編輯區">
-            <div className="manuscript-topline"><span>正在寫作</span><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '儲存中…' : saveState === 'error' ? '儲存失敗，請重試' : '已儲存'}</span></div>
+            <div className="manuscript-topline"><span>{readingMode ? '閱讀模式' : '正在寫作'}</span><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '儲存中…' : saveState === 'error' ? '儲存失敗，請重試' : '已儲存'}</span></div>
+            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => setToolPanel('layout')}>排版</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
             <input className="chapter-title-input" aria-label="章節標題" value={activeSection.title} onChange={async (event) => {
               const title = event.target.value;
               setActiveSection((section) => section ? { ...section, title } : section);
@@ -402,10 +430,23 @@ export function App() {
                 setDraftEditorState(serializedState);
               }}
               placeholder="從第一句開始。不必急著寫好，先讓故事往前走。"
+              readOnly={readingMode} fontFamily={fontFamily} fontSize={fontSize}
+              onRegisterFormat={(handler) => { formatHandler.current = handler; }}
             />
             <div className="manuscript-status"><span>{wordCount.toLocaleString()} 個詞 · {characterCount.toLocaleString()} 字元</span><span>{message || '內容會自動儲存在本機'}</span></div>
           </section>
         </div>
+        {toolPanel && <div className="tool-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setToolPanel(null); }}>
+          <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
+            <header className="tool-panel-header"><strong>{({settings:'更多工具',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
+            {toolPanel === 'settings' && <div className="settings-grid"><button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button><button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button><button onClick={() => formatHandler.current?.('bold')}><strong>粗體</strong></button><button onClick={() => formatHandler.current?.('italic')}><em>斜體</em></button><button onClick={() => formatHandler.current?.('underline')}><u>底線</u></button><button onClick={() => formatHandler.current?.('strikethrough')}><s>刪除線</s></button></div>}
+            {toolPanel === 'convert' && <div className="tool-content"><p>轉換目前章節全文。轉換後可使用版本紀錄還原。</p><div className="tool-actions"><button onClick={() => { convertChinese('traditional'); setToolPanel(null); }}>轉為繁體</button><button onClick={() => { convertChinese('simplified'); setToolPanel(null); }}>轉為簡體</button></div><small>內建常用字對照，部分異體字、詞彙及專有名詞請自行校對。</small></div>}
+            {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
+            {toolPanel === 'vocabulary' && <div className="tool-content"><p>記錄作品專有名詞、人名、地名與自訂用語。</p><div className="tool-inline"><input value={vocabularyDraft} onChange={(event) => setVocabularyDraft(event.target.value)} placeholder="輸入詞彙" /><button onClick={() => { const next = [...vocabulary, vocabularyDraft.trim()].filter(Boolean); setVocabulary(next); saveToolPreference('vocabulary', next); setVocabularyDraft(''); }}>新增</button></div><ul className="vocabulary-list">{vocabulary.map((word, index) => <li key={index}><span>{word}</span><button onClick={() => { const next = vocabulary.filter((_, i) => i !== index); setVocabulary(next); saveToolPreference('vocabulary', next); }}>移除</button></li>)}</ul></div>}
+            {toolPanel === 'layout' && <div className="tool-content"><p>整理目前章節文字，不會改變故事內容。</p><button onClick={() => { replaceManuscriptText(draft.replace(/[\t ]+$/gm, '').replace(/\n{3,}/g, '\n\n')); setToolPanel(null); setMessage('已清理多餘空白行。'); }}>清理多餘空行</button><button onClick={() => { replaceManuscriptText(draft.split('\n').map((line) => line.trim()).join('\n')); setToolPanel(null); setMessage('已整理段落行首與行尾空白。'); }}>整理段落空白</button><button onClick={() => { replaceManuscriptText(draft.split('\n').map((line) => line.trim() ? '　　' + line.trim() : line).join('\n')); setToolPanel(null); setMessage('已為每段加上首行縮排。'); }}>套用首行縮排</button></div>}
+            {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>目前章節字數</span><strong>{characterCount.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, characterCount / dailyGoal * 100) + '%'}} /></div></div><small>進度以目前章節字元數估算，不代表跨章節的每日總寫作量。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
+            {toolPanel === 'font' && <div className="tool-content"><label>字型</label><select value={fontFamily} onChange={(event) => setFontFamily(event.target.value)}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
+          </section></div>
         {snapshotOpen && <div className="snapshot-overlay">
           <section className="snapshot-panel" role="dialog" aria-modal="true" aria-labelledby="snapshot-heading">
             <header className="snapshot-panel-header">
