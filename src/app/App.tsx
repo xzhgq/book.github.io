@@ -38,7 +38,10 @@ function createStoredZip(files: Array<{ name: string; content: string }>): Blob 
   const end = new Uint8Array(22), ev = new DataView(end.buffer);
   ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true);
   ev.setUint16(10, files.length, true); ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
-  return new Blob([...chunks, ...central, end], { type: 'application/epub+zip' });
+  const archive = new Uint8Array(offset + centralSize + end.length);
+  let position = 0;
+  for (const part of [...chunks, ...central, end]) { archive.set(part, position); position += part.length; }
+  return new Blob([archive.buffer as ArrayBuffer], { type: 'application/epub+zip' });
 }
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob), link = window.document.createElement('a');
@@ -119,44 +122,6 @@ export function App() {
     };
   }, []);
 
-  async function downloadBackup(project: Project) {
-    try {
-      const source = await exportProjectBackup(project.id);
-      const blob = new Blob([source], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      const safeName = project.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
-      link.href = url;
-      link.download = safeName + '-backup.json';
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setLibraryNotice('「' + project.title + '」備份已產生。');
-    } catch {
-      setLibraryNotice('備份匯出失敗，請稍後再試。');
-    }
-  }
-
-  async function downloadPlainText(project: Project) {
-    try {
-      const sections = (await database.sections.where('projectId').equals(project.id).sortBy('sortKey'))
-        .filter((section) => !section.deletedAt);
-      const documents = await database.documents.where('sectionId').anyOf(sections.map((section) => section.id)).toArray();
-      const bySection = new Map(documents.map((item) => [item.sectionId, item.plainText]));
-      const manuscript = sections.map((section) => `\n\n${section.title}\n\n${bySection.get(section.id) ?? ''}`).join('\n');
-      const blob = new Blob([project.title + manuscript], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      const safeName = project.title.replace(/[\\\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
-      link.href = url;
-      link.download = safeName + '.txt';
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setLibraryNotice('「' + project.title + '」TXT 稿件已匯出。');
-    } catch {
-      setLibraryNotice('TXT 匯出失敗，請稍後再試。');
-    }
-  }
-
   async function handleBackupImport(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -211,7 +176,7 @@ export function App() {
         downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }), safeName + '.doc');
       } else {
         const chapterFiles = chapters.map((chapter, index) => ({ name: 'text/chapter-' + (index + 1) + '.xhtml', title: chapter.title, body: byId.get(chapter.id) ?? '' }));
-        const manifest = chapterFiles.map((file, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
+        const manifest = chapterFiles.map((_, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
         const spine = chapterFiles.map((_, index) => '<itemref idref="c' + index + '"/>').join('');
         const nav = chapterFiles.map((file, index) => '<li><a href="chapter-' + (index + 1) + '.xhtml">' + esc(file.title) + '</a></li>').join('');
         const files = [
@@ -570,9 +535,9 @@ export function App() {
             <div className="works-menu-current"><small>目前正在寫作</small><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
             <div className="works-menu-list">
               {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) =>
-                <button key={project.id} className={project.id === activeProject.id ? 'works-menu-item active' : 'works-menu-item'} onClick={() => { setWorksMenuOpen(false); if (project.id !== activeProject.id) void openProject(project); }}>
+                <div className="works-menu-entry" key={project.id}><button className={project.id === activeProject.id ? 'works-menu-item active' : 'works-menu-item'} onClick={() => { setWorksMenuOpen(false); if (project.id !== activeProject.id) void openProject(project); }}>
                   <span>{project.title}</span><small>{project.id === activeProject.id ? '目前作品' : '繼續寫作 →'}</small>
-                </button>
+                </button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>
               )}
             </div>
             <button className="works-menu-create" onClick={() => { setWorksMenuOpen(false); writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>＋ 新增／管理作品</button>
@@ -654,7 +619,7 @@ export function App() {
   return (
     <main className="app-shell">
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button></header>
-      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <button key={project.id} className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
+      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
       <section className="desk" aria-labelledby="desk-title">
         <div className="desk-intro"><p className="eyebrow">YOUR WRITING DESK</p><h1 id="desk-title">回到你的故事。</h1><p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；或從一個新想法開始。</p></div>
         <form className="new-project" onSubmit={(event) => { event.preventDefault(); void createProject(); }}>
