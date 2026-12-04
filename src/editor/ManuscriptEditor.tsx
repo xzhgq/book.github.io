@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { $createParagraphNode, $createTextNode, $getRoot, type EditorState, type LexicalEditor } from 'lexical';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { FORMAT_TEXT_COMMAND } from 'lexical';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
@@ -35,6 +37,17 @@ function createInitialState(serialized: string) {
   };
 }
 
+function FormattingToolbar() {
+  const [editor] = useLexicalComposerContext();
+  return (
+    <div className="editor-toolbar" role="toolbar" aria-label="文字格式">
+      <button type="button" aria-label="粗體" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}><strong>B</strong></button>
+      <button type="button" aria-label="斜體" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}><em>I</em></button>
+      <button type="button" aria-label="底線" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')}><span style={{ textDecoration: 'underline' }}>U</span></button>
+    </div>
+  );
+}
+
 export function ManuscriptEditor({ value, onChange, placeholder }: Props) {
   const initialConfig = useMemo(() => ({
     namespace: 'CloudManuscriptEditor',
@@ -58,6 +71,7 @@ export function ManuscriptEditor({ value, onChange, placeholder }: Props) {
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div className="lexical-editor">
+        <FormattingToolbar />
         <RichTextPlugin
           contentEditable={<ContentEditable className="manuscript-input lexical-content" aria-label="故事正文" />}
           placeholder={<div className="editor-placeholder">{placeholder}</div>}
