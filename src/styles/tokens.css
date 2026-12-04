@@ -291,3 +291,20 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .works-menu-create{margin-top:auto;min-height:46px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--accent);color:white;font:inherit;cursor:pointer}
 @keyframes works-drawer-in{from{transform:translateX(-16px);opacity:.7}to{transform:translateX(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.works-menu-drawer{animation:none}}
+
+
+/* Backup/export controls live in the writing gear panel; keep the original visual language. */
+.app-header .works-menu-trigger{flex:none}
+.app-header .wordmark{margin-right:auto}
+.settings-content{display:flex;flex-direction:column;gap:20px}
+.settings-group{display:flex;flex-direction:column;gap:10px}
+.settings-group>strong{font-size:14px;color:var(--muted)}
+.settings-group>small{font-size:12px;color:var(--muted);line-height:1.6}
+.settings-grid label.settings-import{
+ display:flex;align-items:center;justify-content:center;min-height:42px;padding:8px 10px;
+ border:1px solid var(--line);border-radius:10px;background:var(--paper);
+ color:var(--accent-strong);font-size:13px;text-align:center;cursor:pointer;
+}
+.settings-grid label.settings-import input{display:none}
+:root[data-theme="dark"] .settings-grid label.settings-import{background:#29372f;color:#c9ded1;border-color:var(--line)}
+@media(max-width:560px){.app-header{gap:10px}.app-header .wordmark{font-size:17px}.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-grid button,.settings-grid label.settings-import{min-height:48px;padding:8px;font-size:12px}}
