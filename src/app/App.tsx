@@ -394,7 +394,7 @@ export function App() {
       const projectId = params.get('project');
       const sectionId = params.get('section');
       if (!projectId || !sectionId) {
-        if (activeProject) {
+        if (latestDocument.current) {
           await saveNow();
           if (cancelled) return;
           setActiveProject(null);
@@ -409,7 +409,7 @@ export function App() {
         const section = await database.sections.get(sectionId);
         if (cancelled) return;
         if (project && !project.deletedAt && section && !section.deletedAt && section.projectId === project.id) {
-          if (latestDocument.current && (latestDocument.current.sectionId !== section.id || activeProject?.id !== project.id)) await saveNow();
+          if (latestDocument.current && latestDocument.current.sectionId !== section.id) await saveNow();
           if (cancelled) return;
           await openProject(project, section.id, false);
         } else {
