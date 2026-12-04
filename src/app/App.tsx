@@ -8,6 +8,44 @@ import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 const now = () => Date.now();
 const id = () => crypto.randomUUID();
 
+function createStoredZip(files: Array<{ name: string; content: string }>): Blob {
+  const encoder = new TextEncoder();
+  const crc32 = (bytes: Uint8Array) => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const chunks: Uint8Array[] = [], central: Uint8Array[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.name), data = encoder.encode(file.content), crc = crc32(data);
+    const local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true); lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
+    local.set(name, 30); local.set(data, 30 + name.length); chunks.push(local);
+    const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+    entry.set(name, 46); central.push(entry); offset += local.length;
+  }
+  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true); ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, end], { type: 'application/epub+zip' });
+}
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob), link = window.document.createElement('a');
+  link.href = url; link.download = filename; link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
@@ -129,15 +167,66 @@ export function App() {
       return;
     }
     try {
-      const imported = await importProjectBackup(await file.text());
+      const source = await file.text();
+      const parsed: unknown = JSON.parse(source);
+      const importedTitles: string[] = [];
+      if (parsed && typeof parsed === 'object' && 'format' in parsed && parsed.format === 'cloud-manuscript-library' &&
+          'version' in parsed && parsed.version === 1 && 'projects' in parsed && Array.isArray(parsed.projects)) {
+        for (const item of parsed.projects) importedTitles.push((await importProjectBackup(JSON.stringify(item))).title);
+      } else importedTitles.push((await importProjectBackup(source)).title);
       await refreshProjects();
-      setLibraryNotice('已匯入「' + imported.title + '」。');
+      setLibraryNotice('已還原備份：' + importedTitles.length + ' 部作品（以新作品匯入，不覆蓋現有資料）。');
     } catch (error) {
       setLibraryNotice(error instanceof Error ? error.message : '匯入失敗，請確認備份檔。');
     } finally {
       input.value = '';
     }
   }
+  async function downloadAllBackup() {
+    try {
+      const liveProjects = (await database.projects.toArray()).filter((item) => !item.deletedAt);
+      const backups = await Promise.all(liveProjects.map(async (project) => JSON.parse(await exportProjectBackup(project.id))));
+      const source = JSON.stringify({ format: 'cloud-manuscript-library', version: 1, exportedAt: now(), projects: backups }, null, 2);
+      downloadBlob(new Blob([source], { type: 'application/json;charset=utf-8' }), '雲朵手稿-全部作品備份.json');
+      setMessage('全部作品備份已匯出。');
+    } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
+  }
+
+  async function exportCurrentBook(format: 'txt' | 'doc' | 'epub') {
+    if (!activeProject || !activeSection) return;
+    try {
+      await saveNow();
+      const chapters = (await database.sections.where('projectId').equals(activeProject.id).sortBy('sortKey')).filter((item) => !item.deletedAt);
+      const docs = await database.documents.where('sectionId').anyOf(chapters.map((item) => item.id)).toArray();
+      const byId = new Map(docs.map((item) => [item.sectionId, item.plainText]));
+      const safeName = activeProject.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
+      const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
+      if (format === 'txt') {
+        const text = activeProject.title + chapters.map((chapter) => '\\n\\n' + chapter.title + '\\n\\n' + (byId.get(chapter.id) ?? '')).join('');
+        downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
+      } else if (format === 'doc') {
+        const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(activeProject.title) + '</title></head><body><h1>' + esc(activeProject.title) + '</h1>' +
+          chapters.map((chapter) => '<h2>' + esc(chapter.title) + '</h2><p>' + (byId.get(chapter.id) ?? '').split(/\\n{2,}/).map(esc).join('</p><p>') + '</p>').join('') +
+          '</body></html>';
+        downloadBlob(new Blob(['\\ufeff', html], { type: 'application/msword;charset=utf-8' }), safeName + '.doc');
+      } else {
+        const chapterFiles = chapters.map((chapter, index) => ({ name: 'text/chapter-' + (index + 1) + '.xhtml', title: chapter.title, body: byId.get(chapter.id) ?? '' }));
+        const manifest = chapterFiles.map((file, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
+        const spine = chapterFiles.map((_, index) => '<itemref idref="c' + index + '"/>').join('');
+        const nav = chapterFiles.map((file, index) => '<li><a href="chapter-' + (index + 1) + '.xhtml">' + esc(file.title) + '</a></li>').join('');
+        const files = [
+          { name: 'mimetype', content: 'application/epub+zip' },
+          { name: 'META-INF/container.xml', content: '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
+          { name: 'OEBPS/content.opf', content: '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="zh-Hant"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + activeProject.id + '</dc:identifier><dc:title>' + esc(activeProject.title) + '</dc:title><dc:language>zh-TW</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>' + manifest + '</manifest><spine>' + spine + '</spine></package>' },
+          { name: 'OEBPS/nav.xhtml', content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>目錄</title></head><body><nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><h1>' + esc(activeProject.title) + '</h1><ol>' + nav + '</ol></nav></body></html>' },
+          ...chapterFiles.map((file) => ({ name: 'OEBPS/' + file.name, content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant"><head><title>' + esc(file.title) + '</title></head><body><h1>' + esc(file.title) + '</h1>' + file.body.split(/\\n{2,}/).map((p) => '<p>' + esc(p).replace(/\\n/g, '<br/>') + '</p>').join('') + '</body></html>' }))
+        ];
+        downloadBlob(createStoredZip(files), safeName + '.epub');
+      }
+      setMessage('本書匯出完成。');
+    } catch { setMessage('本書匯出失敗，請稍後再試。'); }
+  }
+
   async function deleteProject(project: Project) {
     if (!window.confirm('確定要刪除作品「' + project.title + '」及其所有章節、正文與版本紀錄嗎？此操作無法在介面中復原。')) return;
     const timestamp = now();
