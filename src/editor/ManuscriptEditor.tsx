@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { $createParagraphNode, $createTextNode, $getRoot, type EditorState } from 'lexical';
+import { $createParagraphNode, $createTextNode, $getRoot, type EditorState, type LexicalEditor } from 'lexical';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
@@ -21,7 +21,7 @@ function createInitialState(serialized: string) {
   } catch {
     // Older documents stored plain text in editorState. Convert them below.
   }
-  return (editor: Parameters<NonNullable<React.ComponentProps<typeof LexicalComposer>['initialConfig']['editorState']>>[0]) => {
+  return (editor: LexicalEditor) => {
     editor.update(() => {
       const root = $getRoot();
       root.clear();
