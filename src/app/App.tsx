@@ -137,7 +137,7 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <p>雲朵手稿不追求複雜，也不希望讓工具成為創作的負擔。我們希望它是一個安靜、簡單、可靠的寫作空間，陪伴你整理設定、編排章節、保存文字，一步一步完成自己的作品。</p>
             <p>願每一個開始的故事，都有機會走到最後一章。</p>
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
-          </section>}
+          </section></>}
           {page === 'updates' && <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.0.0</span></div>
             <p className="about-update-date">目前版本功能與修復紀錄</p>
