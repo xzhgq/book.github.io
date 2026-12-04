@@ -16,6 +16,7 @@ export function App() {
   const [document, setDocument] = useState<ManuscriptDocument | null>(null);
   const [draft, setDraft] = useState('');
   const [draftEditorState, setDraftEditorState] = useState('');
+  const [editorGeneration, setEditorGeneration] = useState(0);
   const [chapterTitle, setChapterTitle] = useState('');
   const [newProjectTitle, setNewProjectTitle] = useState('');
   const [ready, setReady] = useState(false);
@@ -261,7 +262,7 @@ export function App() {
     const snapshot: Snapshot = {
       id: id(), documentId: current.id, revision: current.revision + 1,
       label: `手動保存 · ${new Date().toLocaleString()}`,
-      editorState: text, plainText: text, createdAt: now(), updatedAt: now(), schemaVersion: 1,
+      editorState: latestEditorState.current || text, plainText: text, createdAt: now(), updatedAt: now(), schemaVersion: 1,
     };
     await database.snapshots.add(snapshot);
     setSnapshotHistory((items) => [snapshot, ...items].sort((left, right) => right.revision - left.revision));
@@ -297,6 +298,7 @@ export function App() {
     latestDraft.current = snapshot.plainText;
     setDraft(snapshot.plainText);
     setDraftEditorState(snapshot.editorState);
+    setEditorGeneration((generation) => generation + 1);
     setSaveState('saved');
     setSnapshotOpen(false);
     setMessage('已從快照還原。');
@@ -338,7 +340,7 @@ export function App() {
               await database.sections.update(activeSection.id, { title, updatedAt: now() });
             }} />
             <ManuscriptEditor
-              key={document?.id ?? activeSection.id}
+              key={`${document?.id ?? activeSection.id}-${editorGeneration}`}
               value={draftEditorState || draft}
               onChange={(plainText, serializedState) => {
                 setDraft(plainText);
