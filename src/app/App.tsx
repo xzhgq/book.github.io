@@ -26,6 +26,7 @@ export function App() {
   const [fontFamily, setFontFamily] = useState('inherit');
   const [fontSize, setFontSize] = useState(17);
   const [dailyGoal, setDailyGoal] = useState(1000);
+  const [dailyBaseline, setDailyBaseline] = useState(0);
   const [outlineText, setOutlineText] = useState('');
   const [vocabulary, setVocabulary] = useState<string[]>([]);
   const [vocabularyDraft, setVocabularyDraft] = useState('');
@@ -372,6 +373,7 @@ export function App() {
 
   const wordCount = useMemo(() => countWords(draft), [draft]);
   const characterCount = countCharacters(draft);
+  const dailyProgress = Math.max(0, characterCount - dailyBaseline);
   const toolStorageKey = (name: string) => `cloud-manuscript:${activeProject?.id ?? 'global'}:${name}`;
   function saveToolPreference(name: string, value: unknown) {
     try { window.localStorage.setItem(toolStorageKey(name), JSON.stringify(value)); } catch { setMessage('無法儲存設定，請檢查裝置儲存空間。'); }
@@ -379,7 +381,19 @@ export function App() {
   function openTool(name: string) {
     if (name === 'outline') setOutlineText(window.localStorage.getItem(toolStorageKey('outline')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('outline'))!) : '');
     if (name === 'vocabulary') setVocabulary(window.localStorage.getItem(toolStorageKey('vocabulary')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('vocabulary'))!) : []);
-    if (name === 'goal') setDailyGoal(Number(window.localStorage.getItem(toolStorageKey('goal')) || 1000));
+    if (name === 'goal') {
+      setDailyGoal(Number(window.localStorage.getItem(toolStorageKey('goal')) || 1000));
+      const today = new Date().toLocaleDateString('sv-SE');
+      const baselineKey = toolStorageKey('daily-baseline');
+      const saved = JSON.parse(window.localStorage.getItem(baselineKey) || 'null') as { date: string; count: number } | null;
+      const baseline = saved?.date === today ? saved.count : characterCount;
+      setDailyBaseline(baseline);
+      if (saved?.date !== today) window.localStorage.setItem(baselineKey, JSON.stringify({ date: today, count: baseline }));
+    }
+    if (name === 'font') {
+      const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('font')) || 'null') as { fontFamily?: string; fontSize?: number } | null;
+      if (saved) { setFontFamily(saved.fontFamily || 'inherit'); setFontSize(saved.fontSize || 17); }
+    }
     setToolPanel(name);
   }
   function replaceManuscriptText(next: string) {
@@ -444,7 +458,7 @@ export function App() {
             {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
             {toolPanel === 'vocabulary' && <div className="tool-content"><p>記錄作品專有名詞、人名、地名與自訂用語。</p><div className="tool-inline"><input value={vocabularyDraft} onChange={(event) => setVocabularyDraft(event.target.value)} placeholder="輸入詞彙" /><button onClick={() => { const next = [...vocabulary, vocabularyDraft.trim()].filter(Boolean); setVocabulary(next); saveToolPreference('vocabulary', next); setVocabularyDraft(''); }}>新增</button></div><ul className="vocabulary-list">{vocabulary.map((word, index) => <li key={index}><span>{word}</span><button onClick={() => { const next = vocabulary.filter((_, i) => i !== index); setVocabulary(next); saveToolPreference('vocabulary', next); }}>移除</button></li>)}</ul></div>}
             {toolPanel === 'layout' && <div className="tool-content"><p>整理目前章節文字，不會改變故事內容。</p><button onClick={() => { replaceManuscriptText(draft.replace(/[\t ]+$/gm, '').replace(/\n{3,}/g, '\n\n')); setToolPanel(null); setMessage('已清理多餘空白行。'); }}>清理多餘空行</button><button onClick={() => { replaceManuscriptText(draft.split('\n').map((line) => line.trim()).join('\n')); setToolPanel(null); setMessage('已整理段落行首與行尾空白。'); }}>整理段落空白</button><button onClick={() => { replaceManuscriptText(draft.split('\n').map((line) => line.trim() ? '　　' + line.trim() : line).join('\n')); setToolPanel(null); setMessage('已為每段加上首行縮排。'); }}>套用首行縮排</button></div>}
-            {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>目前章節字數</span><strong>{characterCount.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, characterCount / dailyGoal * 100) + '%'}} /></div></div><small>進度以目前章節字元數估算，不代表跨章節的每日總寫作量。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
+            {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>今日新增字數（目前章節）</span><strong>{dailyProgress.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, dailyProgress / dailyGoal * 100) + '%'}} /></div></div><small>以首次開啟每日目標時的目前章節字數作為起點，統計此章節之後增加的字元；不跨章節累計。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
             {toolPanel === 'font' && <div className="tool-content"><label>字型</label><select value={fontFamily} onChange={(event) => setFontFamily(event.target.value)}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
           </section></div>
         {snapshotOpen && <div className="snapshot-overlay">
