@@ -58,6 +58,7 @@ export function ManuscriptEditor({ value, onChange, placeholder, readOnly = fals
         bold: 'editor-text-bold',
         italic: 'editor-text-italic',
         underline: 'editor-text-underline',
+        strikethrough: 'editor-text-strikethrough',
       },
     },
     editorState: createInitialState(value),
