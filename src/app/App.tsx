@@ -50,7 +50,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 
-function AboutDialog({ onClose }: { onClose: () => void }) {
+function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; page: 'about' | 'updates'; onPageChange: (page: 'about' | 'updates') => void }) {
   return (
     <div className="about-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
@@ -62,7 +62,9 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </div>
           <button className="quiet-button about-close" aria-label="關閉關於我" onClick={onClose}>×</button>
         </header>
+        <nav className="about-tabs" aria-label="關於資訊"><button className={page === 'about' ? 'active' : ''} onClick={() => onPageChange('about')}>關於我</button><button className={page === 'updates' ? 'active' : ''} onClick={() => onPageChange('updates')}>更新日誌</button></nav>
         <div className="about-body">
+          {page === 'about' && <>
           <section className="about-section">
             <h3>🌌 關於我們</h3>
             <p>雲朵手稿是一款為小說創作者打造的輕量化網頁寫作工具。從作品與章節管理、文字編輯，到大綱、詞彙整理及備份匯出，希望把創作需要的工具安靜地放在一起，讓你專心完成自己的故事。</p>
@@ -80,7 +82,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li>日間／夜間介面，支援手機、平板及電腦瀏覽器</li>
             </ul>
           </section>
-          <section className="about-section about-update">
+          </>}
+          {page === 'updates' && <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.0.0</span></div>
             <p className="about-update-date">目前版本功能與修復紀錄</p>
             <ul>
@@ -91,7 +94,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>寫作頁恢復：</strong>透過網址保留目前作品與章節，重新整理後可嘗試回到原寫作位置。</li>
               <li><strong>資料保存：</strong>以瀏覽器本機資料庫保存作品，並提供備份匯出與還原，降低資料遺失風險。</li>
             </ul>
-          </section>
+          </section>}
         </div>
         <footer className="about-footer">
           <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
@@ -117,6 +120,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [worksMenuOpen, setWorksMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutPage, setAboutPage] = useState<'about' | 'updates'>('about');
   const [focusMode, setFocusMode] = useState(false);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
@@ -581,7 +585,7 @@ export function App() {
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
-          <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="theme-toggle compact" aria-label="切換明暗主題" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button></div>
+          <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="theme-toggle compact" aria-label="切換明暗主題" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀" : "☾"}</button><button className="header-info-link" onClick={() => { setAboutPage('about'); setAboutOpen(true); }}>關於我</button><button className="header-info-link" onClick={() => { setAboutPage('updates'); setAboutOpen(true); }}>更新日誌</button></div>
         </header>
         {worksMenuOpen && <div className="works-menu-layer">
           <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
@@ -599,7 +603,7 @@ export function App() {
             {theme === 'light' && <button className="works-menu-about" onClick={() => { setWorksMenuOpen(false); setAboutOpen(true); }}>關於我</button>}
           </aside>
         </div>}
-        {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
+        {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} page={aboutPage} onPageChange={setAboutPage} />}
         <div className="writing-layout">
           <aside className="chapter-rail" aria-label="章節列表">
             <div className="rail-heading"><span>章節</span><span>{sections.length}</span></div>
@@ -675,7 +679,7 @@ export function App() {
 
   return (
     <main className="app-shell">
-      <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button></header>
+      <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => { setAboutPage('about'); setAboutOpen(true); }}>關於我</button><button className="header-info-link" onClick={() => { setAboutPage('updates'); setAboutOpen(true); }}>更新日誌</button></header>
       {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button>{theme === 'light' && <button className="works-menu-about" onClick={() => { setWorksMenuOpen(false); setAboutOpen(true); }}>關於我</button>}</aside></div>}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       <section className="desk" aria-labelledby="desk-title">
