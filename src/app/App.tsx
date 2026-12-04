@@ -66,23 +66,78 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
         <div className="about-body">
           {page === 'about' && <>
           <section className="about-section">
-            <h3>🌌 關於我們</h3>
-            <p>雲朵手稿是一款為小說創作者打造的輕量化網頁寫作工具。從作品與章節管理、文字編輯，到大綱、詞彙整理及備份匯出，希望把創作需要的工具安靜地放在一起，讓你專心完成自己的故事。</p>
-            <p>不需要社群、排行榜或繁複操作。選擇作品，打開章節，從第一句開始。</p>
+            <h3>🌌 關於雲朵手稿</h3>
+            <p>雲朵手稿是一款專為小說作者打造的輕量化網頁寫作工具。</p>
+            <p>我們相信，寫故事不應該被複雜的操作打斷。創作本身已經需要足夠的時間與心力，因此寫作工具應該簡單、直覺，打開就能使用，而不是要求作者先註冊帳號、研究繁瑣的功能，或花時間適應複雜的操作流程。</p>
+            <p>選擇作品、打開章節，便能開始寫下自己的故事。</p>
+            <p>從作品管理、章節編排，到文字編輯、詞彙整理、大綱規劃與版本保存，雲朵手稿希望將長篇小說創作所需要的工具整合在一起，讓作者能夠更有條理地整理故事，也能把更多注意力留給創作本身。</p>
+            <p><strong>你的作品，由你掌握；你的故事，值得被好好保存。</strong></p>
           </section>
           <section className="about-section">
-            <h3>✨ 目前功能</h3>
+            <h3>✨ 目前版本功能</h3>
+            <h4>📚 一、作品與章節管理</h4>
+            <p>為長篇小說與多部作品提供清楚的管理方式。</p>
             <ul>
-              <li>多作品與章節管理，支援快速切換及章節字數統計</li>
-              <li>自動儲存、粗體、斜體、底線、刪除線及首行縮排</li>
-              <li>簡繁體轉換、文字排版、清理多餘空行</li>
-              <li>作品大綱、詞彙庫、每日寫作目標</li>
-              <li>字型調整、閱讀模式、專注模式及版本快照</li>
-              <li>JSON 備份還原，以及 TXT、Word、EPUB 匯出</li>
-              <li>日間／夜間介面，支援手機、平板及電腦瀏覽器</li>
+              <li>建立及管理多部小說作品。</li><li>新增、編輯、切換與刪除作品。</li><li>新增及管理小說章節。</li><li>透過左側作品選單快速切換作品。</li><li>方便整理不同作品的創作內容。</li><li>顯示章節字數，掌握每個章節的寫作進度。</li>
+            </ul>
+            <h4>✍️ 二、寫作與文字編輯</h4>
+            <p>提供日常小說創作所需的基本文字工具。</p>
+            <ul>
+              <li>自動儲存，並顯示目前儲存狀態。</li><li>支援粗體、斜體、底線及刪除線。</li><li>首行縮排，讓小說段落更整齊。</li><li>一鍵排版，整理文字格式。</li><li>清理多餘空白行。</li><li>簡體中文轉繁體中文、繁體中文轉簡體中文。</li><li>自訂字型與字級，調整閱讀及寫作體驗。</li><li>閱讀模式，方便檢視正文內容。</li><li>保留適合長時間寫作的編輯空間。</li>
+            </ul>
+            <h4>🧭 三、創作輔助工具</h4>
+            <p><strong>作品大綱</strong></p>
+            <ul><li>記錄故事主線、重要事件與發展方向。</li><li>整理故事架構，方便規劃後續情節。</li><li>寫作時可隨時查看故事方向。</li></ul>
+            <p><strong>詞彙庫</strong></p>
+            <ul><li>整理角色名稱、地名、專有名詞及自訂用語。</li><li>記錄小說中的特殊設定與詞彙。</li><li>減少長篇創作中名稱或設定前後不一致的情況。</li></ul>
+            <p><strong>每日目標</strong></p>
+            <ul><li>自訂每日寫作字數目標。</li><li>查看目前寫作進度。</li><li>透過每日累積，逐步完成長篇作品。</li></ul>
+            <p><strong>版本紀錄</strong></p>
+            <ul><li>為章節建立版本快照。</li><li>保存不同階段的文字內容。</li><li>需要時可以查看或還原先前版本，降低誤改內容的風險。</li></ul>
+            <p><strong>專注模式</strong></p>
+            <ul><li>收起不必要的介面。</li><li>保留精簡的寫作工具。</li><li>減少畫面干擾，讓注意力回到正文。</li></ul>
+            <h4>💾 四、備份與匯出</h4>
+            <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
+            <ul>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
+            </ul>
+            <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
+            <h4>🌙 五、主題與跨裝置介面</h4>
+            <ul>
+              <li>日間與夜間主題。</li><li>支援手機、平板及 Windows 電腦瀏覽器。</li><li>支援 iOS 系統瀏覽器使用。</li><li>依照螢幕尺寸調整介面與寫作空間。</li><li>手機鍵盤彈出時，盡可能維持編輯區的可用空間。</li><li>針對不同螢幕尺寸調整操作方式，讓寫作更加方便。</li>
             </ul>
           </section>
-          </>}
+          <section className="about-section">
+            <h3>🚀 如何開始使用</h3>
+            <ol><li>開啟官方網站：<a href="https://roou.pages.dev/" target="_blank" rel="noreferrer">https://roou.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
+            <p>不需要一次學會所有功能，也不必為了開始寫作做太多準備。<strong>從第一句開始就好。</strong></p>
+          </section>
+          <section className="about-section">
+            <h3>🔐 六、作品資料與隱私</h3>
+            <p><strong>你的作品，應該由你自己掌握。</strong></p>
+            <p>雲朵手稿採用本機優先的資料保存方式。</p>
+            <p>作品、章節、正文、大綱及詞彙等資料，預設保存在目前使用的瀏覽器本機資料庫（IndexedDB）中，不會因為單純切換作品而自動上傳到雲端。</p>
+            <p>目前不提供跨裝置自動同步。不同手機、電腦或瀏覽器之間的資料不會自動互通，如需轉移作品，請使用 JSON 備份及匯入功能。</p>
+            <p><strong>重要提醒：</strong></p>
+            <ul><li>清除瀏覽器網站資料，可能導致作品及相關設定遺失。</li><li>更換手機、電腦或瀏覽器之前，請先匯出 JSON 備份。</li><li>不要在沒有備份的情況下移除網站儲存空間。</li><li>建議定期保存備份，避免意外造成無法挽回的損失。</li></ul>
+            <p>雲朵手稿希望讓作者安心創作，也希望每一份用心寫下的內容都能得到妥善保存。</p>
+          </section>
+          <section className="about-section">
+            <h3>🗺️ 七、聯絡與交流</h3>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎加入社群與我們交流。</p>
+            <p><strong>Discord 社群：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://discord.gg/FT8tXwNtxR</a></p>
+            <p><strong>官方網站：</strong><br/><a href="https://roou.pages.dev/" target="_blank" rel="noreferrer">https://roou.pages.dev/</a></p>
+            <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
+          </section>
+          <section className="about-section">
+            <h3>❤️ 致每一位創作者</h3>
+            <p>謝謝每一個仍然願意寫長篇故事的人。</p>
+            <p>有時候靈感會停下來，有時候故事會走得很慢，也許一個章節要修改很多次，才能找到真正想表達的樣子。</p>
+            <p>但只要你還願意寫，故事就還有繼續的可能。</p>
+            <p>雲朵手稿不追求複雜，也不希望讓工具成為創作的負擔。我們希望它是一個安靜、簡單、可靠的寫作空間，陪伴你整理設定、編排章節、保存文字，一步一步完成自己的作品。</p>
+            <p>願每一個開始的故事，都有機會走到最後一章。</p>
+            <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
+          </section>}
           {page === 'updates' && <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.0.0</span></div>
             <p className="about-update-date">目前版本功能與修復紀錄</p>
@@ -99,7 +154,6 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
         <footer className="about-footer">
           <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
-          <button onClick={onClose}>知道了</button>
         </footer>
       </section>
     </div>
