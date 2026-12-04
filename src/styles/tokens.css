@@ -204,3 +204,52 @@ body{color:var(--ink);background:var(--paper);transition:background .18s ease,co
 :root[data-theme="dark"] .writing-tool-row button.selected{background:var(--accent-strong);color:#fff}
 :root[data-theme="dark"] .settings-grid button,:root[data-theme="dark"] .tool-content>button,:root[data-theme="dark"] .tool-actions button,:root[data-theme="dark"] .tool-inline button{background:#29372f;color:#c9ded1;border-color:var(--line)}
 :root[data-theme="dark"] .tool-content textarea,:root[data-theme="dark"] .tool-content select,:root[data-theme="dark"] .tool-content input:not([type=range]){background:#19231e;color:var(--ink);border-color:var(--line)}
+
+
+/* Cross-device writing canvas: edge-to-edge layout for Windows browsers and iOS Safari. */
+html,body,#root{width:100%;min-width:320px}
+html{min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+.writing-app{
+ width:100%;max-width:100%;min-width:0;min-height:100vh;min-height:var(--visual-height,100dvh);
+ margin:0;padding:0;overflow-x:clip;
+}
+.writing-header{
+ flex:0 0 auto;min-width:0;
+ padding-top:max(8px,env(safe-area-inset-top));
+ padding-left:max(12px,env(safe-area-inset-left));
+ padding-right:max(12px,env(safe-area-inset-right));
+}
+.writing-layout{width:100%;max-width:none;min-width:0;flex:1 0 auto}
+.chapter-rail{min-width:0}
+.manuscript{
+ width:100%;max-width:none;min-width:0;margin:0;
+ padding:clamp(16px,2.2vw,30px) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.lexical-editor{width:100%;min-width:0;max-width:100%}
+.lexical-content,[contenteditable="true"]{max-width:100%;overflow-wrap:anywhere;word-break:normal;-webkit-user-select:text;user-select:text}
+.manuscript-status{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media(min-width:721px){
+ .writing-layout{grid-template-columns:clamp(210px,22vw,280px) minmax(0,1fr)}
+ .manuscript{padding-left:clamp(22px,3vw,48px);padding-right:clamp(22px,3vw,48px)}
+ .lexical-content{min-height:calc(var(--visual-height,100dvh) - 230px)}
+}
+@media(max-width:720px){
+ .writing-app{min-height:var(--visual-height,100dvh)}
+ .writing-layout{width:100%;min-height:0;flex:1 0 auto}
+ .chapter-rail{width:100%;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .manuscript{
+   width:100%;min-height:calc(var(--visual-height,100dvh) - 155px);
+   padding-top:14px;padding-left:max(14px,env(safe-area-inset-left));
+   padding-right:max(14px,env(safe-area-inset-right));
+   padding-bottom:max(14px,env(safe-area-inset-bottom));
+ }
+ .lexical-editor{min-height:0;flex:1 0 auto}
+ .lexical-content{width:100%;min-height:calc(var(--visual-height,100dvh) - 330px);padding-left:0;padding-right:0}
+ .manuscript-status{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@supports (-webkit-touch-callout:none){
+ html,body,#root{min-height:-webkit-fill-available}
+ .writing-app{min-height:var(--visual-height,100dvh);-webkit-overflow-scrolling:touch}
+ .lexical-content{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+}
