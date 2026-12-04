@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { $createParagraphNode, $createTextNode, $getRoot, type EditorState, type LexicalEditor } from 'lexical';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -13,6 +13,10 @@ type Props = {
   value: string;
   onChange: (plainText: string, serializedState: string) => void;
   placeholder: string;
+  readOnly?: boolean;
+  fontFamily?: string;
+  fontSize?: number;
+  onRegisterFormat?: (handler: (format: 'bold' | 'italic' | 'underline' | 'strikethrough') => void) => void;
 };
 
 function createInitialState(serialized: string) {
@@ -37,18 +41,15 @@ function createInitialState(serialized: string) {
   };
 }
 
-function FormattingToolbar() {
+function FormatRegistrar({ onRegister }: { onRegister?: Props['onRegisterFormat'] }) {
   const [editor] = useLexicalComposerContext();
-  return (
-    <div className="editor-toolbar" role="toolbar" aria-label="文字格式">
-      <button type="button" aria-label="粗體" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}><strong>B</strong></button>
-      <button type="button" aria-label="斜體" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}><em>I</em></button>
-      <button type="button" aria-label="底線" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')}><span style={{ textDecoration: 'underline' }}>U</span></button>
-    </div>
-  );
+  useEffect(() => {
+    onRegister?.((format) => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format));
+  }, [editor, onRegister]);
+  return null;
 }
 
-export function ManuscriptEditor({ value, onChange, placeholder }: Props) {
+export function ManuscriptEditor({ value, onChange, placeholder, readOnly = false, fontFamily, fontSize = 17, onRegisterFormat }: Props) {
   const initialConfig = useMemo(() => ({
     namespace: 'CloudManuscriptEditor',
     theme: {
@@ -71,9 +72,9 @@ export function ManuscriptEditor({ value, onChange, placeholder }: Props) {
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div className="lexical-editor">
-        <FormattingToolbar />
+        <FormatRegistrar onRegister={onRegisterFormat} />
         <RichTextPlugin
-          contentEditable={<ContentEditable className="manuscript-input lexical-content" aria-label="故事正文" />}
+          contentEditable={<ContentEditable contentEditable={!readOnly} className={`manuscript-input lexical-content${readOnly ? ' reading-only' : ''}`} style={{ fontFamily, fontSize: `${fontSize}px` }} aria-label="故事正文" />}
           placeholder={<div className="editor-placeholder">{placeholder}</div>}
           ErrorBoundary={LexicalErrorBoundary}
         />
