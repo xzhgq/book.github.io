@@ -393,12 +393,24 @@ export function App() {
       const params = new URLSearchParams(window.location.search);
       const projectId = params.get('project');
       const sectionId = params.get('section');
-      if (!projectId || !sectionId) return;
+      if (!projectId || !sectionId) {
+        if (activeProject) {
+          await saveNow();
+          if (cancelled) return;
+          setActiveProject(null);
+          setActiveSection(null);
+          setDocument(null);
+          await refreshProjects();
+        }
+        return;
+      }
       try {
         const project = await database.projects.get(projectId);
         const section = await database.sections.get(sectionId);
         if (cancelled) return;
         if (project && !project.deletedAt && section && !section.deletedAt && section.projectId === project.id) {
+          if (latestDocument.current && (latestDocument.current.sectionId !== section.id || activeProject?.id !== project.id)) await saveNow();
+          if (cancelled) return;
           await openProject(project, section.id, false);
         } else {
           writeEditorLocation(undefined, undefined, true);
