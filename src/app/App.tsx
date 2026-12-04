@@ -3,6 +3,7 @@ import { database } from '../data/db/database';
 import type { ManuscriptDocument, Project, Snapshot, StorySection } from '../domain/entities/types';
 import { countCharacters, countWords } from '../domain/services/textMetrics';
 import { exportProjectBackup, importProjectBackup } from '../domain/services/backup';
+import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
 const now = () => Date.now();
 const id = () => crypto.randomUUID();
@@ -14,6 +15,7 @@ export function App() {
   const [activeSection, setActiveSection] = useState<StorySection | null>(null);
   const [document, setDocument] = useState<ManuscriptDocument | null>(null);
   const [draft, setDraft] = useState('');
+  const [draftEditorState, setDraftEditorState] = useState('');
   const [chapterTitle, setChapterTitle] = useState('');
   const [newProjectTitle, setNewProjectTitle] = useState('');
   const [ready, setReady] = useState(false);
@@ -26,8 +28,10 @@ export function App() {
   const [libraryNotice, setLibraryNotice] = useState('');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestDraft = useRef(draft);
+  const latestEditorState = useRef(draftEditorState);
   const latestDocument = useRef(document);
   latestDraft.current = draft;
+  latestEditorState.current = draftEditorState;
   latestDocument.current = document;
 
   const refreshProjects = useCallback(async () => {
@@ -165,6 +169,7 @@ export function App() {
     setActiveSection(first);
     setDocument(manuscript);
     setDraft(manuscript.plainText);
+    setDraftEditorState(manuscript.editorState);
     setSaveState('saved');
     setMessage('');
   }
@@ -181,6 +186,7 @@ export function App() {
     setActiveSection(section);
     setDocument(manuscript);
     setDraft(manuscript.plainText);
+    setDraftEditorState(manuscript.editorState);
     setSaveState('saved');
   }
 
@@ -192,10 +198,10 @@ export function App() {
     try {
       const timestamp = now();
       await database.documents.put({
-        ...current, plainText: text, editorState: text,
+        ...current, plainText: text, editorState: latestEditorState.current || text,
         wordCount: countWords(text), revision: current.revision + 1, updatedAt: timestamp,
       });
-      latestDocument.current = { ...current, plainText: text, editorState: text, wordCount: countWords(text), revision: current.revision + 1, updatedAt: timestamp };
+      latestDocument.current = { ...current, plainText: text, editorState: latestEditorState.current || text, wordCount: countWords(text), revision: current.revision + 1, updatedAt: timestamp };
       setDocument(latestDocument.current);
       if (activeProject) {
         await database.projects.update(activeProject.id, { updatedAt: timestamp });
@@ -290,6 +296,7 @@ export function App() {
     setDocument(restored);
     latestDraft.current = snapshot.plainText;
     setDraft(snapshot.plainText);
+    setDraftEditorState(snapshot.editorState);
     setSaveState('saved');
     setSnapshotOpen(false);
     setMessage('已從快照還原。');
@@ -330,13 +337,14 @@ export function App() {
               setSections((items) => items.map((section) => section.id === activeSection.id ? { ...section, title } : section));
               await database.sections.update(activeSection.id, { title, updatedAt: now() });
             }} />
-            <textarea
-              className="manuscript-input"
-              aria-label="故事正文"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+            <ManuscriptEditor
+              key={document?.id ?? activeSection.id}
+              value={draftEditorState || draft}
+              onChange={(plainText, serializedState) => {
+                setDraft(plainText);
+                setDraftEditorState(serializedState);
+              }}
               placeholder="從第一句開始。不必急著寫好，先讓故事往前走。"
-              spellCheck
             />
             <div className="manuscript-status"><span>{wordCount.toLocaleString()} 個詞 · {characterCount.toLocaleString()} 字元</span><span>{message || '內容會自動儲存在本機'}</span></div>
           </section>
