@@ -335,3 +335,10 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .about-footer button{min-height:42px;border:0;border-radius:11px;background:var(--accent-strong);color:white;font:inherit;cursor:pointer}
 :root[data-theme="dark"] .works-menu-about{color:#b8d0c2}
 @media(max-width:560px){.about-overlay{align-items:end;padding:8px}.about-dialog{max-height:88dvh;border-radius:18px 18px 12px 12px}.about-header{padding:18px 16px 14px}.about-body{padding-inline:16px}.about-footer{padding-inline:16px}}
+
+.header-info-link{min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:11px;background:transparent;color:var(--ink);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+.writing-actions .header-info-link{padding:6px 8px;font-size:11px}
+.about-tabs{display:flex;gap:8px;padding:12px 22px 0;border-bottom:1px solid var(--line);background:var(--surface)}
+.about-tabs button{padding:9px 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.about-tabs button.active{border-bottom-color:var(--accent-strong);color:var(--ink);font-weight:700}
+@media(max-width:560px){.app-header{gap:6px}.app-header .header-info-link{padding:6px 7px;font-size:10px}.writing-actions{gap:5px}.writing-actions .header-info-link{font-size:10px;padding:5px 6px}.about-tabs{padding-inline:16px}}
