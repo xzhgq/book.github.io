@@ -253,3 +253,8 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  .writing-app{min-height:var(--visual-height,100dvh);-webkit-overflow-scrolling:touch}
  .lexical-content{touch-action:pan-y;-webkit-overflow-scrolling:touch}
 }
+
+
+/* Lift the first-line writing hint by one text line; keep all surrounding layout unchanged. */
+.editor-placeholder{top:22px}
+@media(max-width:720px){.editor-placeholder{top:17px}}
