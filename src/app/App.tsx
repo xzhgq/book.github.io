@@ -51,7 +51,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 
-function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; page: 'about' | 'updates'; onPageChange: (page: 'about' | 'updates') => void }) {
+function AboutDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="about-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
@@ -63,9 +63,8 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
           </div>
           <button className="quiet-button about-close" aria-label="關閉關於我" onClick={onClose}>×</button>
         </header>
-        <nav className="about-tabs" aria-label="關於資訊"><button className={page === 'about' ? 'active' : ''} onClick={() => onPageChange('about')}>關於我</button><button className={page === 'updates' ? 'active' : ''} onClick={() => onPageChange('updates')}>更新日誌</button></nav>
         <div className="about-body">
-          {page === 'about' && <>
+          <>
           <section className="about-section">
             <h3>🌌 關於雲朵手稿</h3>
             <p>雲朵手稿是一款專為小說作者打造的輕量化網頁寫作工具。</p>
@@ -124,6 +123,16 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <p>雲朵手稿希望讓作者安心創作，也希望每一份用心寫下的內容都能得到妥善保存。</p>
           </section>
           <section className="about-section">
+            <h3>📜 八、使用條款與隱私說明</h3>
+            <p><strong>免費使用與帳號：</strong>雲朵手稿目前提供免費網頁寫作功能，不要求註冊帳號。使用者應自行保管作品備份，並確保上傳或匯入的內容具有合法使用權。</p>
+            <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。</p>
+            <p><strong>Google Drive 備份：</strong>只有在你主動選擇 Google 雲端備份並完成 Google 授權後，程式才會依授權範圍將備份檔案寫入你自己的 Google Drive。Google 帳號登入及授權由 Google 處理；雲朵手稿不會要求或取得你的 Google 密碼。你可以在程式內解除連動，亦可到 Google 帳戶的第三方連結管理頁面撤銷授權。解除授權不會自動刪除 Drive 中既有的備份檔案。</p>
+            <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在分享或備份作品前確認內容及資料的安全性。</p>
+            <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請透過下方 Discord 社群聯絡。若日後提供正式客服信箱，將於此頁更新。</p>
+            <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
+          </section>
+          <section className="about-section">
             <h3>🗺️ 七、聯絡與交流</h3>
             <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎加入社群與我們交流。</p>
             <p><strong>Discord 社群：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://discord.gg/FT8tXwNtxR</a></p>
@@ -138,8 +147,8 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <p>雲朵手稿不追求複雜，也不希望讓工具成為創作的負擔。我們希望它是一個安靜、簡單、可靠的寫作空間，陪伴你整理設定、編排章節、保存文字，一步一步完成自己的作品。</p>
             <p>願每一個開始的故事，都有機會走到最後一章。</p>
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
-          </section></>}
-          {page === 'updates' && <section className="about-section about-update">
+          </section>
+          <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.2</span></div>
             <p className="about-update-date">2026 年 12 月 5 日｜v2.1.2</p>
             <ul><li><strong>Google 雲端備份：</strong>在「備份與匯出」新增按鈕，使用者可授權自己的 Google 帳號，將全部作品備份到個人 Google Drive。</li></ul>
@@ -158,7 +167,7 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
               <li><strong>寫作頁恢復：</strong>透過網址保留目前作品與章節，重新整理後可嘗試回到原寫作位置。</li>
               <li><strong>資料保存：</strong>以瀏覽器本機資料庫保存作品，並提供備份匯出與還原，降低資料遺失風險。</li>
             </ul>
-          </section>}
+          </section>
         </div>
         <footer className="about-footer">
           <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
@@ -183,7 +192,6 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [worksMenuOpen, setWorksMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [aboutPage, setAboutPage] = useState<'about' | 'updates'>('about');
   const [focusMode, setFocusMode] = useState(false);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
@@ -748,7 +756,7 @@ export function App() {
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button className="quiet-button writing-home-button" onClick={() => { void saveNow().finally(() => { writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); setWorksMenuOpen(false); setFocusMode(false); setShowFocusChapters(false); setToolPanel(null); setSnapshotOpen(false); }); }}>回首頁</button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
-          <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="header-info-link" onClick={() => { setAboutPage('about'); setAboutOpen(true); }}>關於我</button><button className="header-info-link" onClick={() => { setAboutPage('updates'); setAboutOpen(true); }}>更新日誌</button></div>
+          <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></div>
         </header>
         {worksMenuOpen && <div className="works-menu-layer">
           <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
@@ -765,7 +773,7 @@ export function App() {
             <button className="works-menu-create" onClick={() => { setWorksMenuOpen(false); writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>＋ 新增／管理作品</button>
           </aside>
         </div>}
-        {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} page={aboutPage} onPageChange={setAboutPage} />}
+        {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
         <div className="writing-layout">
           <aside className="chapter-rail" aria-label="章節列表">
             <div className="rail-heading"><span>章節</span><span>{sections.length}</span></div>
@@ -860,7 +868,7 @@ export function App() {
     <main className="app-shell">
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => { setAboutPage('about'); setAboutOpen(true); }}>關於我</button><button className="header-info-link" onClick={() => { setAboutPage('updates'); setAboutOpen(true); }}>更新日誌</button></header>
       {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
-      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} page={aboutPage} onPageChange={setAboutPage} />}
+      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       <section className="desk" aria-labelledby="desk-title">
         <div className="desk-intro"><p className="eyebrow">YOUR WRITING DESK</p><h1 id="desk-title">回到你的故事。</h1><p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；或從一個新想法開始。</p></div>
         <form className="new-project" onSubmit={(event) => { event.preventDefault(); void createProject(); }}>
