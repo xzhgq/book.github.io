@@ -3,7 +3,6 @@ import { database } from '../data/db/database';
 import type { ManuscriptDocument, Project, Snapshot, StorySection } from '../domain/entities/types';
 import { countCharacters, countWords } from '../domain/services/textMetrics';
 import { exportProjectBackup, importProjectBackup } from '../domain/services/backup';
-import { authorizeGoogleDrive, backupLibraryToGoogleDrive, preloadGoogleIdentity, revokeGoogleDriveAccess } from '../domain/services/googleDriveBackup';
 import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
 const now = () => Date.now();
@@ -98,7 +97,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <h4>💾 四、備份與匯出</h4>
             <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
             <ul>
-              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li><li>將全部作品備份至使用者自己的 Google Drive。</li>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
             </ul>
             <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
             <h4>🌙 五、主題與跨裝置介面</h4>
@@ -125,7 +124,6 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <h3>📜 七、使用條款與隱私說明</h3>
             <p><strong>免費使用與帳號：</strong>雲朵手稿目前提供免費網頁寫作功能，不要求註冊帳號。使用者應自行保管作品備份，並確保上傳或匯入的內容具有合法使用權。</p>
             <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。</p>
-            <p><strong>Google Drive 備份：</strong>只有在你主動選擇 Google 雲端備份並完成 Google 授權後，程式才會依授權範圍將備份檔案寫入你自己的 Google Drive。Google 帳號登入及授權由 Google 處理；雲朵手稿不會要求或取得你的 Google 密碼。你可以在程式內解除連動，亦可到 Google 帳戶的第三方連結管理頁面撤銷授權。解除授權不會自動刪除 Drive 中既有的備份檔案。</p>
             <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在分享或備份作品前確認內容及資料的安全性。</p>
             <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
             <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請透過下方 Discord 社群聯絡。若日後提供正式客服信箱，將於此頁更新。</p>
@@ -148,9 +146,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
           </section>
           <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.2</span></div>
-            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.2</p>
-            <ul><li><strong>Google 雲端備份：</strong>在「備份與匯出」新增按鈕，使用者可授權自己的 Google 帳號，將全部作品備份到個人 Google Drive。</li></ul>
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.3</span></div>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.3</p>
             <ul>
               <li><strong>寫作資訊：</strong>在「正在寫作」旁同步顯示字數與字元數。</li>
               <li><strong>自動儲存提示：</strong>明確顯示自動儲存中、已自動儲存或儲存失敗，並提示定期備份。</li>
@@ -208,10 +205,6 @@ export function App() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [message, setMessage] = useState('');
   const [libraryNotice, setLibraryNotice] = useState('');
-  const [googleBackupStatus, setGoogleBackupStatus] = useState('');
-  const [googleIdentityReady, setGoogleIdentityReady] = useState(false);
-  const [googleBackupBusy, setGoogleBackupBusy] = useState(false);
-  const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [breakEnabled, setBreakEnabled] = useState(false);
   const [breakMinutes, setBreakMinutes] = useState(30);
@@ -231,9 +224,6 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void preloadGoogleIdentity().then(() => setGoogleIdentityReady(true)).catch((error) => {
-      setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 授權程式載入失敗，請重新整理頁面。');
-    });
     let active = true;
     void refreshProjects().finally(() => { if (active) setReady(true); });
     return () => { active = false; };
@@ -295,69 +285,6 @@ export function App() {
       downloadBlob(new Blob([source], { type: 'application/json;charset=utf-8' }), '雲朵手稿-全部作品備份.json');
       setMessage('全部作品備份已匯出。');
     } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
-  }
-
-  async function backupAllToGoogleDrive() {
-    if (googleBackupBusy && googleIdentityReady) {
-      setGoogleBackupStatus('備份正在處理中，請稍候完成。');
-      return;
-    }
-    setGoogleBackupBusy(true);
-    const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID?.trim() || '1044819656563-q7a0ngejsvo42hkbhm7dpurlockgj81b.apps.googleusercontent.com';
-    if (!clientId.trim()) {
-      setGoogleBackupStatus('尚未設定 Google OAuth Client ID；完成 Google Cloud 與 Cloudflare Pages 設定後即可使用。');
-      setGoogleBackupBusy(false);
-      return;
-    }
-    if (!googleIdentityReady) {
-      setGoogleBackupStatus('正在載入 Google 授權程式…');
-      try {
-        await preloadGoogleIdentity();
-        setGoogleIdentityReady(true);
-        setGoogleBackupStatus('Google 授權已就緒，請再按一次備份按鈕。');
-      } catch (error) {
-        setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 授權載入失敗，請稍後重試。');
-      } finally {
-        setGoogleBackupBusy(false);
-      }
-      return;
-    }
-    setGoogleBackupStatus('正在開啟 Google 帳號授權…');
-    try {
-      // Start the Google consent popup immediately within this button click.
-      const authorization = authorizeGoogleDrive(clientId);
-      const liveProjects = (await database.projects.toArray()).filter((item) => !item.deletedAt);
-      const backups = await Promise.all(liveProjects.map(async (project) => JSON.parse(await exportProjectBackup(project.id))));
-      const source = JSON.stringify({ format: 'cloud-manuscript-library', version: 1, exportedAt: now(), projects: backups }, null, 2);
-      const accessToken = await authorization;
-      setGoogleAccessToken(accessToken);
-      await backupLibraryToGoogleDrive(accessToken, source);
-      setGoogleBackupStatus(`已備份 ${liveProjects.length} 部作品至你的 Google Drive。`);
-    } catch (error) {
-      setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 雲端備份失敗，請稍後再試。');
-    } finally {
-      setGoogleBackupBusy(false);
-    }
-  }
-
-  async function disconnectGoogleDrive() {
-    if (googleBackupBusy) return;
-    setGoogleBackupBusy(true);
-    setGoogleBackupStatus('正在解除 Google 雲端授權…');
-    try {
-      if (googleAccessToken) {
-        await revokeGoogleDriveAccess(googleAccessToken);
-        setGoogleAccessToken(null);
-        setGoogleBackupStatus('已解除 Google 雲端授權。原本已備份到 Google Drive 的檔案不會被刪除。');
-      } else {
-        window.open('https://myaccount.google.com/connections', '_blank', 'noopener,noreferrer');
-        setGoogleBackupStatus('已開啟 Google 帳戶的第三方連結管理頁面。請找到「ruuo.pages.dev」並選擇刪除所有連結。此步驟會撤銷先前授予的授權；雲端備份檔案不會自動刪除。');
-      }
-    } catch (error) {
-      setGoogleBackupStatus(error instanceof Error ? error.message : '解除 Google 雲端授權失敗，請到 Google 帳戶的第三方連結頁面手動移除。');
-    } finally {
-      setGoogleBackupBusy(false);
-    }
   }
 
   async function exportCurrentBook(format: 'txt' | 'doc' | 'epub') {
@@ -817,7 +744,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button type="button" onClick={() => void backupAllToGoogleDrive()}>{googleBackupBusy ? (googleIdentityReady ? '正在備份…' : '正在載入授權…（可再按）') : googleIdentityReady ? '備份至 Google 雲端硬碟' : '載入 Google 授權'}</button><button type="button" onClick={() => void disconnectGoogleDrive()}>{googleBackupBusy ? '處理中…' : '解除 Google 雲端連動'}</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>Google 備份會存放在你自己的雲端硬碟；每次備份都需要授權 Google 帳號。</small><small>解除連動只會撤銷應用程式授權，不會刪除已存放在 Google Drive 的備份檔案；如需刪除備份，請到自己的 Google Drive 手動刪除「雲朵手稿備份」資料夾。</small>{googleBackupStatus && <div className="google-backup-status" role="status" aria-live="polite">{googleBackupStatus}</div>}</div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
             </div>}
             {toolPanel === 'break-settings' && <div className="tool-content">
               <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
