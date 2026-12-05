@@ -42,7 +42,7 @@ function loadGoogleIdentity(): Promise<void> {
   });
 }
 
-export function preloadGoogleIdentity(): void { void loadGoogleIdentity().catch(() => undefined); }
+export function preloadGoogleIdentity(): Promise<void> { return loadGoogleIdentity(); }
 
 function requestGoogleAccessToken(clientId: string): Promise<string> {
   return new Promise((resolve, reject) => {
