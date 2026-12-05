@@ -2,47 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { database } from '../data/db/database';
 import type { ManuscriptDocument, Project, Snapshot, StorySection } from '../domain/entities/types';
 import { countCharacters, countWords } from '../domain/services/textMetrics';
-import { exportProjectBackup, importProjectBackup } from '../domain/services/backup';
+import { exportProjectBackup, importProjectBackups } from '../domain/services/backup';
 import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
 const now = () => Date.now();
 const id = () => crypto.randomUUID();
 
-function createStoredZip(files: Array<{ name: string; content: string }>): Blob {
-  const encoder = new TextEncoder();
-  const crc32 = (bytes: Uint8Array) => {
-    let crc = 0xffffffff;
-    for (const byte of bytes) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  };
-  const chunks: Uint8Array[] = [], central: Uint8Array[] = [];
-  let offset = 0;
-  for (const file of files) {
-    const name = encoder.encode(file.name), data = encoder.encode(file.content), crc = crc32(data);
-    const local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
-    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
-    lv.setUint16(8, 0, true); lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true);
-    lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
-    local.set(name, 30); local.set(data, 30 + name.length); chunks.push(local);
-    const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
-    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint32(16, crc, true);
-    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
-    cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
-    entry.set(name, 46); central.push(entry); offset += local.length;
-  }
-  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
-  const end = new Uint8Array(22), ev = new DataView(end.buffer);
-  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true);
-  ev.setUint16(10, files.length, true); ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
-  const archive = new Uint8Array(offset + centralSize + end.length);
-  let position = 0;
-  for (const part of [...chunks, ...central, end]) { archive.set(part, position); position += part.length; }
-  return new Blob([archive.buffer as ArrayBuffer], { type: 'application/epub+zip' });
+function normalizeImportedManuscript(value: string): string {
+  return value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029]/g, '\n')
+    .split(/\n[\t \u00A0\u3000\u200B\uFEFF]*\n+/)
+    .map((paragraph) => paragraph.replace(/\n/g, ' ').replace(/[\t \u00A0\u3000]+/g, ' ').trim())
+    .filter(Boolean).join('\n');
 }
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob), link = window.document.createElement('a');
   link.href = url; link.download = filename; link.click();
@@ -102,7 +75,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <h4>💾 四、備份與匯出</h4>
             <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
             <ul>
-              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li>
             </ul>
             <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
             <h4>🌙 五、主題與跨裝置介面</h4>
@@ -291,34 +264,86 @@ export function App() {
     };
   }, []);
 
+  async function handleDocumentImport(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.txt')) {
+      setMessage('目前僅支援 TXT 文字檔匯入。');
+      input.value = '';
+      return;
+    }
+    try {
+      const bytes = await file.arrayBuffer();
+      const view = new Uint8Array(bytes);
+      let importedText = '';
+      if (view[0] === 0xff && view[1] === 0xfe) importedText = new TextDecoder('utf-16le').decode(bytes);
+      else if (view[0] === 0xfe && view[1] === 0xff) importedText = new TextDecoder('utf-16be').decode(bytes);
+      else {
+        try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+        catch { importedText = new TextDecoder('big5').decode(bytes); }
+      }
+      importedText = normalizeImportedManuscript(importedText);
+      if (!importedText) throw new Error('TXT 檔案沒有可匯入的文字內容。');
+      if (!activeProject || !activeSection || !latestDocument.current) {
+        throw new Error('TXT 匯入前請先開啟要寫入的作品與章節。');
+      }
+      if (!window.confirm('匯入 TXT 會取代目前章節正文，確定繼續嗎？')) return;
+      const currentDocument = latestDocument.current;
+      const timestamp = now();
+      const updatedDocument: ManuscriptDocument = {
+        ...currentDocument, plainText: importedText, editorState: '',
+        wordCount: countWords(importedText), revision: currentDocument.revision + 1, updatedAt: timestamp,
+      };
+      await database.documents.put(updatedDocument);
+      replaceManuscriptText(importedText);
+      latestDocument.current = updatedDocument;
+      setDocument(updatedDocument);
+      await database.projects.update(activeProject.id, { updatedAt: timestamp });
+      setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
+      setSaveState('saved');
+      setMessage(file.name + ' 已匯入目前章節。');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'TXT 讀取失敗，請確認檔案格式。');
+    } finally {
+      input.value = '';
+    }
+  }
   async function handleBackupImport(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
-      setLibraryNotice('備份檔超過 25 MB，請先確認檔案來源。');
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      setLibraryNotice('請選擇雲朵手稿匯出的 JSON 備份檔。');
       input.value = '';
       return;
     }
     try {
       const source = await file.text();
       const parsed: unknown = JSON.parse(source);
-      const importedTitles: string[] = [];
-      if (parsed && typeof parsed === 'object' && 'format' in parsed && parsed.format === 'cloud-manuscript-library' &&
-          'version' in parsed && parsed.version === 1 && 'projects' in parsed && Array.isArray(parsed.projects)) {
-        for (const item of parsed.projects) importedTitles.push((await importProjectBackup(JSON.stringify(item))).title);
-      } else importedTitles.push((await importProjectBackup(source)).title);
+      let sources: string[];
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'format' in parsed &&
+          parsed.format === 'cloud-manuscript-library' && 'version' in parsed && parsed.version === 1 &&
+          'projects' in parsed && Array.isArray(parsed.projects)) {
+        sources = parsed.projects.map((item) => JSON.stringify(item));
+      } else {
+        sources = [source];
+      }
+      const imported = await importProjectBackups(sources);
       await refreshProjects();
-      setLibraryNotice('已還原備份：' + importedTitles.length + ' 部作品（以新作品匯入，不覆蓋現有資料）。');
+      setLibraryNotice('已還原備份：' + imported.length + ' 部作品（以新作品匯入，不覆蓋現有資料）。');
+      setMessage('JSON 備份已還原：' + imported.length + ' 部作品。');
     } catch (error) {
-      setLibraryNotice(error instanceof Error ? error.message : '匯入失敗，請確認備份檔。');
+      const reason = error instanceof Error ? error.message : '匯入失敗，請確認備份檔。';
+      setLibraryNotice(reason);
+      setMessage(reason);
     } finally {
       input.value = '';
     }
   }
   async function downloadAllBackup() {
     try {
-      const liveProjects = (await database.projects.toArray()).filter((item) => !item.deletedAt);
+      const liveProjects = await database.projects.toArray();
       const backups = await Promise.all(liveProjects.map(async (project) => JSON.parse(await exportProjectBackup(project.id))));
       const source = JSON.stringify({ format: 'cloud-manuscript-library', version: 1, exportedAt: now(), projects: backups }, null, 2);
       downloadBlob(new Blob([source], { type: 'application/json;charset=utf-8' }), '雲朵手稿-全部作品備份.json');
@@ -326,7 +351,7 @@ export function App() {
     } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
   }
 
-  async function exportCurrentBook(format: 'txt' | 'doc' | 'epub') {
+  async function exportCurrentBook() {
     if (!activeProject || !activeSection) return;
     try {
       await saveNow();
@@ -334,31 +359,10 @@ export function App() {
       const docs = await database.documents.where('sectionId').anyOf(chapters.map((item) => item.id)).toArray();
       const byId = new Map(docs.map((item) => [item.sectionId, item.plainText]));
       const safeName = activeProject.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
-      const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
-      if (format === 'txt') {
-        const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
-        downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
-      } else if (format === 'doc') {
-        const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(activeProject.title) + '</title></head><body><h1>' + esc(activeProject.title) + '</h1>' +
-          chapters.map((chapter) => '<h2>' + esc(chapter.title) + '</h2><p>' + (byId.get(chapter.id) ?? '').split(/\n{2,}/).map(esc).join('</p><p>') + '</p>').join('') +
-          '</body></html>';
-        downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }), safeName + '.doc');
-      } else {
-        const chapterFiles = chapters.map((chapter, index) => ({ name: 'text/chapter-' + (index + 1) + '.xhtml', title: chapter.title, body: byId.get(chapter.id) ?? '' }));
-        const manifest = chapterFiles.map((_, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
-        const spine = chapterFiles.map((_, index) => '<itemref idref="c' + index + '"/>').join('');
-        const nav = chapterFiles.map((file, index) => '<li><a href="chapter-' + (index + 1) + '.xhtml">' + esc(file.title) + '</a></li>').join('');
-        const files = [
-          { name: 'mimetype', content: 'application/epub+zip' },
-          { name: 'META-INF/container.xml', content: '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
-          { name: 'OEBPS/content.opf', content: '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="zh-Hant"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + activeProject.id + '</dc:identifier><dc:title>' + esc(activeProject.title) + '</dc:title><dc:language>zh-TW</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>' + manifest + '</manifest><spine>' + spine + '</spine></package>' },
-          { name: 'OEBPS/nav.xhtml', content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>目錄</title></head><body><nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><h1>' + esc(activeProject.title) + '</h1><ol>' + nav + '</ol></nav></body></html>' },
-          ...chapterFiles.map((file) => ({ name: 'OEBPS/' + file.name, content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant"><head><title>' + esc(file.title) + '</title></head><body><h1>' + esc(file.title) + '</h1>' + file.body.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br/>') + '</p>').join('') + '</body></html>' }))
-        ];
-        downloadBlob(createStoredZip(files), safeName + '.epub');
-      }
-      setMessage('本書匯出完成。');
-    } catch { setMessage('本書匯出失敗，請稍後再試。'); }
+      const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
+      downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
+      setMessage('本書 TXT 匯出完成。');
+    } catch { setMessage('本書 TXT 匯出失敗，請稍後再試。'); }
   }
 
   async function refreshTrash() {
@@ -981,13 +985,14 @@ export function App() {
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
             <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',ai:'AI 助手',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
+              {(message || libraryNotice) && <p className="library-notice" role="status">{message || libraryNotice}</p>}
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
                 <button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button>
                 <button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button>
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><label className="settings-import">匯入 TXT 到目前章節<input type="file" accept=".txt,text/plain" onChange={(event) => void handleDocumentImport(event)} /></label><button onClick={() => void exportCurrentBook()}>匯出本書 TXT</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept=".json,application/json,text/json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
             </div>}
             {toolPanel === 'trash' && <div className="tool-content trash-content">
               <p>刪除的作品與章節會先移到這裡。還原後會回到原本作品；永久刪除後便無法復原。</p>
