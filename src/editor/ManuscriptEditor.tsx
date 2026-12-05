@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { $createLineBreakNode, $createParagraphNode, $createTextNode, $getRoot, $getSelection, COMMAND_PRIORITY_HIGH, PASTE_COMMAND, type EditorState, type LexicalEditor } from 'lexical';
+import { $createLineBreakNode, $createParagraphNode, $createTextNode, $getRoot, $getSelection, type EditorState, type LexicalEditor } from 'lexical';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { FORMAT_TEXT_COMMAND } from 'lexical';
@@ -44,33 +44,36 @@ function createInitialState(serialized: string) {
 
 function PlainTextPastePlugin() {
   const [editor] = useLexicalComposerContext();
-  useEffect(() => editor.registerCommand(
-    PASTE_COMMAND,
-    (event) => {
-      if (!(event instanceof ClipboardEvent)) return false;
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
       const plainText = event.clipboardData?.getData('text/plain');
-      if (plainText === undefined || plainText.length === 0) return false;
+      if (plainText === undefined || plainText.length === 0) return;
       event.preventDefault();
+      event.stopPropagation();
 
       const normalized = plainText.replace(/\r\n?/g, '\n');
-      // A blank line starts a new paragraph; a single newline remains a line break.
+      // Blank lines separate paragraphs; single newlines remain line breaks.
       const blocks = normalized.split(/\n[ \t]*\n+/);
       const paragraphs = blocks.map((block) => {
         const paragraph = $createParagraphNode();
-        block.split('\n').forEach((line, index) => {
-          if (index > 0) paragraph.append($createLineBreakNode());
+        block.split('\n').forEach((line) => {
+          if (paragraph.getChildrenSize() > 0) paragraph.append($createLineBreakNode());
           if (line.length > 0) paragraph.append($createTextNode(line));
         });
         return paragraph;
       });
 
-      const selection = $getSelection();
-      if (!selection) return false;
-      selection.insertNodes(paragraphs);
-      return true;
-    },
-    COMMAND_PRIORITY_HIGH,
-  ), [editor]);
+      editor.update(() => {
+        const selection = $getSelection();
+        if (!selection) return;
+        selection.insertNodes(paragraphs);
+      });
+    };
+    return editor.registerRootListener((root, previousRoot) => {
+      previousRoot?.removeEventListener('paste', handlePaste);
+      root?.addEventListener('paste', handlePaste);
+    });
+  }, [editor]);
   return null;
 }
 
