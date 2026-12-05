@@ -235,7 +235,7 @@ export function App() {
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
   const [aiEndpoint, setAiEndpoint] = useState('https://openrouter.ai/api/v1/chat/completions');
   const [aiApiKey, setAiApiKey] = useState('');
-  const [aiModel, setAiModel] = useState('');
+  const [aiModel, setAiModel] = useState('openrouter/free');
   const [aiPrompt, setAiPrompt] = useState('你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
   const [aiInput, setAiInput] = useState('');
   const [aiOutputLimit, setAiOutputLimit] = useState(2000);
@@ -781,7 +781,7 @@ export function App() {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('ai-config')) || 'null') as { endpoint?: string; apiKey?: string; model?: string; prompt?: string; outputLimit?: number } | null;
       setAiEndpoint(saved?.endpoint || 'https://openrouter.ai/api/v1/chat/completions');
       setAiApiKey(saved?.apiKey || '');
-      setAiModel(saved?.model || '');
+      setAiModel(saved?.model || 'openrouter/free');
       setAiPrompt(saved?.prompt || '你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
       setAiOutputLimit([1200, 2000, 3000, 4000, 5000].includes(Number(saved?.outputLimit)) ? Number(saved?.outputLimit) : 2000);
       setAiInput(draft);
@@ -971,7 +971,7 @@ export function App() {
               <p>可連接自訂 OpenAI 相容 API。API Key 只保存在目前瀏覽器，請勿在共用裝置保存。</p>
               <label>API 網址</label><input value={aiEndpoint} onChange={(event) => setAiEndpoint(event.target.value)} placeholder="https://openrouter.ai/api/v1/chat/completions" />
               <label>API Key</label><input type="password" autoComplete="off" value={aiApiKey} onChange={(event) => setAiApiKey(event.target.value)} placeholder="貼上你的 API Key" />
-              <label>模型名稱</label><input value={aiModel} onChange={(event) => setAiModel(event.target.value)} placeholder="填入供應商提供的模型 ID" />
+              <label>模型名稱</label><input value={aiModel} onChange={(event) => setAiModel(event.target.value)} placeholder="預設 openrouter/free（免費模型自動路由）" />
               <label>系統指令／提示框架</label><textarea rows={4} value={aiPrompt} onChange={(event) => setAiPrompt(event.target.value)} placeholder="設定 AI 的角色、語氣與處理規則…" />
               <label>輸入內容／任務</label><textarea rows={8} value={aiInput} onChange={(event) => setAiInput(event.target.value)} placeholder="貼上要續寫、潤稿、分析或整理的內容…" />
               <label>輸出上限：{aiOutputLimit.toLocaleString()} tokens</label><select value={aiOutputLimit} onChange={(event) => setAiOutputLimit(Number(event.target.value))}><option value={1200}>1,200</option><option value={2000}>2,000</option><option value={3000}>3,000</option><option value={4000}>4,000</option><option value={5000}>5,000</option></select>
