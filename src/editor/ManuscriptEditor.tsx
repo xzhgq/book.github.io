@@ -56,8 +56,8 @@ function PlainTextPastePlugin() {
       const blocks = normalized.split(/\n[ \t]*\n+/);
       const paragraphs = blocks.map((block) => {
         const paragraph = $createParagraphNode();
-        block.split('\n').forEach((line) => {
-          if (paragraph.getChildrenSize() > 0) paragraph.append($createLineBreakNode());
+        block.split('\n').forEach((line, index) => {
+          if (index > 0) paragraph.append($createLineBreakNode());
           if (line.length > 0) paragraph.append($createTextNode(line));
         });
         return paragraph;
