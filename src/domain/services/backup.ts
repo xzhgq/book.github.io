@@ -13,6 +13,7 @@ export interface ProjectBackup {
   storyEntities: StoryEntity[];
   storyRelations: StoryRelation[];
   snapshots: Snapshot[];
+  localPreferences?: Record<string, string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -27,7 +28,8 @@ export function parseProjectBackup(source: string): ProjectBackup {
       typeof value.project.title !== 'string' ||
       !Array.isArray(value.sections) || !Array.isArray(value.documents) ||
       !Array.isArray(value.storyEntities) || !Array.isArray(value.storyRelations) ||
-      !Array.isArray(value.snapshots)) {
+      !Array.isArray(value.snapshots) ||
+      (value.localPreferences !== undefined && (!isRecord(value.localPreferences) || Object.values(value.localPreferences).some((item) => typeof item !== 'string')))) {
     throw new Error('備份格式不相容或資料不完整。');
   }
   const projectId = value.project.id as string;
@@ -62,6 +64,15 @@ export async function exportProjectBackup(projectId: string): Promise<string> {
   const bundle: ProjectBackup = {
     format: 'cloud-manuscript-project', version: 1, exportedAt: Date.now(),
     project, sections, documents, storyEntities, storyRelations, snapshots,
+    localPreferences: (() => {
+      const prefix = `cloud-manuscript:${projectId}:`;
+      const preferences: Record<string, string> = {};
+      for (let index = 0; index < window.localStorage.length; index++) {
+        const key = window.localStorage.key(index);
+        if (key?.startsWith(prefix)) preferences[key.slice(prefix.length)] = window.localStorage.getItem(key) ?? '';
+      }
+      return preferences;
+    })(),
   };
   return JSON.stringify(bundle, null, 2);
 }
@@ -105,5 +116,8 @@ export async function importProjectBackup(source: string): Promise<Project> {
       if (snapshots.length) await database.snapshots.bulkAdd(snapshots);
     },
   );
+  for (const [key, value] of Object.entries(backup.localPreferences ?? {})) {
+    window.localStorage.setItem(`cloud-manuscript:${projectId}:${key}`, value);
+  }
   return project;
 }
