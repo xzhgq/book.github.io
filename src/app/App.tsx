@@ -298,8 +298,16 @@ export function App() {
       return;
     }
     if (!googleIdentityReady) {
-      setGoogleBackupStatus('Google 授權程式尚未載入完成，請稍候再按一次。');
-      setGoogleBackupBusy(false);
+      setGoogleBackupStatus('正在載入 Google 授權程式…');
+      try {
+        await preloadGoogleIdentity();
+        setGoogleIdentityReady(true);
+        setGoogleBackupStatus('Google 授權已就緒，請再按一次備份按鈕。');
+      } catch (error) {
+        setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 授權載入失敗，請稍後重試。');
+      } finally {
+        setGoogleBackupBusy(false);
+      }
       return;
     }
     setGoogleBackupStatus('正在開啟 Google 帳號授權…');
@@ -776,7 +784,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button type="button" disabled={!googleIdentityReady || googleBackupBusy} onClick={() => void backupAllToGoogleDrive()}>{googleBackupBusy ? '正在備份…' : googleIdentityReady ? '備份至 Google 雲端硬碟' : 'Google 授權載入中…'}</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>Google 備份會存放在你自己的雲端硬碟；每次備份都需要授權 Google 帳號。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button type="button" disabled={googleBackupBusy} onClick={() => void backupAllToGoogleDrive()}>{googleBackupBusy ? (googleIdentityReady ? '正在備份…' : '正在載入授權…') : googleIdentityReady ? '備份至 Google 雲端硬碟' : '載入 Google 授權'}</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>Google 備份會存放在你自己的雲端硬碟；每次備份都需要授權 Google 帳號。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
             </div>}
             {toolPanel === 'break-settings' && <div className="tool-content">
               <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
