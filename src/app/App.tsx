@@ -3,7 +3,7 @@ import { database } from '../data/db/database';
 import type { ManuscriptDocument, Project, Snapshot, StorySection } from '../domain/entities/types';
 import { countCharacters, countWords } from '../domain/services/textMetrics';
 import { exportProjectBackup, importProjectBackup } from '../domain/services/backup';
-import { backupLibraryToGoogleDrive, preloadGoogleIdentity } from '../domain/services/googleDriveBackup';
+import { authorizeGoogleDrive, backupLibraryToGoogleDrive, preloadGoogleIdentity } from '../domain/services/googleDriveBackup';
 import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
 const now = () => Date.now();
@@ -286,13 +286,20 @@ export function App() {
   }
 
   async function backupAllToGoogleDrive() {
-    setGoogleBackupStatus('正在準備 Google 雲端備份…');
+    const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '';
+    if (!clientId.trim()) {
+      setGoogleBackupStatus('尚未完成 Google 雲端服務設定，請稍後再試。');
+      return;
+    }
+    setGoogleBackupStatus('請選擇 Google 帳號並授權備份…');
     try {
-      const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '';
+      // Start the Google consent popup immediately within this button click.
+      const authorization = authorizeGoogleDrive(clientId);
       const liveProjects = (await database.projects.toArray()).filter((item) => !item.deletedAt);
       const backups = await Promise.all(liveProjects.map(async (project) => JSON.parse(await exportProjectBackup(project.id))));
       const source = JSON.stringify({ format: 'cloud-manuscript-library', version: 1, exportedAt: now(), projects: backups }, null, 2);
-      await backupLibraryToGoogleDrive(clientId, source);
+      const accessToken = await authorization;
+      await backupLibraryToGoogleDrive(accessToken, source);
       setGoogleBackupStatus(`已備份 ${liveProjects.length} 部作品至你的 Google Drive。`);
     } catch (error) {
       setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 雲端備份失敗，請稍後再試。');
