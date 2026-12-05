@@ -420,7 +420,7 @@ export function App() {
       else if (extension === 'docx') importedText = await docxToText(file);
       else if (extension === 'doc' || extension === 'html' || extension === 'htm') {
         const source = await file.text();
-        if (!/<(html|body|p|div|w:document)\\b/i.test(source)) {
+        if (!/<(html|body|p|div|w:document)\b/i.test(source)) {
           throw new Error('這不是本程式可讀取的 Word 文件。舊式二進位 DOC 請先用 Word 另存為 HTML 或 TXT。');
         }
         importedText = htmlDocumentToText(source);
