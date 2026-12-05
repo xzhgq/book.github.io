@@ -342,3 +342,11 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .about-tabs button{padding:9px 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .about-tabs button.active{border-bottom-color:var(--accent-strong);color:var(--ink);font-weight:700}
 @media(max-width:560px){.app-header{gap:6px}.app-header .header-info-link{padding:6px 7px;font-size:10px}.writing-actions{gap:5px}.writing-actions .header-info-link{font-size:10px;padding:5px 6px}.about-tabs{padding-inline:16px}}
+
+
+/* Text formatting controls live inside the font settings panel. */
+.font-format-group{display:grid;gap:9px;margin-bottom:18px}
+.font-format-group>strong{font-size:13px;color:var(--muted)}
+.font-format-tools{display:flex;flex-wrap:wrap;gap:8px}
+.font-format-button{display:grid;place-items:center;width:42px;min-width:42px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--accent-strong);font-size:16px}
+.font-format-button:active{background:#e1e8e1}
