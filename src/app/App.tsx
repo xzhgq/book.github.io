@@ -69,7 +69,7 @@ function htmlDocumentToBook(source: string, fallbackTitle: string): { title: str
   const chapters: Array<{ title: string; text: string }> = [];
   let current = { title: '第一章', text: '' };
   let hasHeading = false;
-  const append = (value: string) => { const text = value.trim(); if (text) current.text += (current.text ? '\\n\\n' : '') + text; };
+  const append = (value: string) => { const text = value.trim(); if (text) current.text += (current.text ? '\n\n' : '') + text; };
   for (const node of Array.from(parsed.body.children)) {
     const tag = node.tagName.toLowerCase();
     const value = (node.textContent ?? '').trim();
@@ -182,7 +182,7 @@ async function epubToBook(file: File): Promise<{ title: string; chapters: Array<
   const opf = entries.get(opfPath);
   if (!opf) throw new Error('EPUB 書籍目錄檔遺失。');
   const opfDoc = new DOMParser().parseFromString(opf, 'application/xml');
-  const title = opfDoc.getElementsByTagNameNS('*', 'title')[0]?.textContent?.trim() || file.name.replace(/\\.epub$/i, '');
+  const title = opfDoc.getElementsByTagNameNS('*', 'title')[0]?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
   const base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
   const manifest = new Map(Array.from(opfDoc.getElementsByTagNameNS('*', 'item')).map((item) => [item.getAttribute('id') ?? '', item.getAttribute('href') ?? '']));
   const chapters: Array<{ title: string; text: string }> = [];
@@ -472,10 +472,10 @@ export function App() {
         if (!/<(html|body|p|div|w:document)\\b/i.test(source)) {
           throw new Error('這不是可讀取的 Word HTML 文件。舊式二進位 DOC 請先用 Word 另存為 HTML 或 TXT。');
         }
-        importedBook = htmlDocumentToBook(source, file.name.replace(/\\.(doc|html?)$/i, ''));
+        importedBook = htmlDocumentToBook(source, file.name.replace(/\.(doc|html?)$/i, ''));
       } else if (extension === 'docx') {
         importedText = await docxToText(file);
-        importedBook = { title: file.name.replace(/\\.docx$/i, ''), chapters: [{ title: '第一章', text: normalizeImportedManuscript(importedText) }] };
+        importedBook = { title: file.name.replace(/\.docx$/i, ''), chapters: [{ title: '第一章', text: normalizeImportedManuscript(importedText) }] };
       } else {
         const bytes = await file.arrayBuffer();
         const view = new Uint8Array(bytes);
@@ -517,7 +517,7 @@ export function App() {
 
       const timestamp = now();
       const project: Project = {
-        id: id(), title: importedBook.title.trim() || file.name.replace(/\\.[^.]+$/, ''),
+        id: id(), title: importedBook.title.trim() || file.name.replace(/\.[^.]+$/, ''),
         author: '', synopsis: '', language: 'zh-Hant', status: 'draft',
         createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1,
       };
