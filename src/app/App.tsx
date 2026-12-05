@@ -295,8 +295,8 @@ export function App() {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
-      setLibraryNotice('備份檔超過 25 MB，請先確認檔案來源。');
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      setLibraryNotice('請選擇雲朵手稿匯出的 JSON 備份檔。');
       input.value = '';
       return;
     }
