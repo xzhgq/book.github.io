@@ -160,7 +160,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
         </div>}
         <footer className="about-footer">
-          <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
+          <a href="您已被邀請加入「雲朵手稿寫作」！請點選以下連結加入社群！
+https://line.me/ti/g2/1eB6egYBtOao8T6yQGJKue6VwrDQb84F1WowVw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default" target="_blank" rel="noreferrer">Line社群｜聯絡與交流</a>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
         </footer>
       </section>
