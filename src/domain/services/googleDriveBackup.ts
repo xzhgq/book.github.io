@@ -83,15 +83,18 @@ async function driveRequest<T>(url: string, token: string, init: RequestInit = {
 
 type DriveFile = { id: string; name?: string; webViewLink?: string };
 
-export async function backupLibraryToGoogleDrive(clientId: string, json: string): Promise<string | null> {
-  if (!clientId.trim()) throw new Error('網站尚未設定 Google OAuth Client ID，暫時無法使用 Google 雲端備份。');
-  if (!window.google?.accounts.oauth2) throw new Error('Google 授權服務仍在載入，請稍後再按一次。');
-  const token = await requestGoogleAccessToken(clientId);
-  const storageKey = `cloud-manuscript-drive-${clientId}`;
-  let folderId = localStorage.getItem(`${storageKey}-folder`);
+export function authorizeGoogleDrive(clientId: string): Promise<string> {
+  if (!clientId.trim()) return Promise.reject(new Error('網站尚未設定 Google OAuth Client ID，暫時無法使用 Google 雲端備份。'));
+  if (!window.google?.accounts.oauth2) return Promise.reject(new Error('Google 授權服務仍在載入，請稍後再按一次。'));
+  return requestGoogleAccessToken(clientId);
+}
+
+export async function backupLibraryToGoogleDrive(token: string, json: string): Promise<string | null> {
+  const storageKey = 'cloud-manuscript-drive';
+  let folderId: string | null = null;
   let backupId = localStorage.getItem(`${storageKey}-backup`);
 
-  if (!folderId) {
+  {
     const query = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
     const found = await driveRequest<{ files: DriveFile[] }>(
       `https://www.googleapis.com/drive/v3/files?q=${query}&spaces=drive&pageSize=10&fields=files(id,name)`, token,
