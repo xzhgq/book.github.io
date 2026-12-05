@@ -148,7 +148,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.3</span></div>
             <p className="about-update-date">2026 年 12 月 5 日｜v2.1.3</p>
-            <ul><li><strong>功能調整：</strong>移除 Google 登入授權與 Google Drive 雲端備份，保留本機自動儲存及 JSON 匯入／匯出。</li></ul>
+            <ul><li><strong>功能調整：</strong>移除 Google OAuth 授權與 Google Drive 雲端備份，保留本機自動儲存及 JSON 匯入／匯出。</li></ul>
             <ul>
               <li><strong>寫作資訊：</strong>在「正在寫作」旁同步顯示字數與字元數。</li>
               <li><strong>自動儲存提示：</strong>明確顯示自動儲存中、已自動儲存或儲存失敗，並提示定期備份。</li>
