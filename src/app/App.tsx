@@ -162,6 +162,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>跨裝置視窗定位：</strong>修正從電腦版切回手機版後，工具與設定小視窗可能向下偏移的問題；同步更新可視畫面尺寸與位置，讓視窗重新對齊目前螢幕。</li>
               <li><strong>稿子回收桶：</strong>在「匯出本書 Word」下方新增回收桶入口，可查看已刪除的作品及章節，支援還原與永久刪除，避免誤刪稿件無法找回。</li>
               <li><strong>跨裝置介面整理：</strong>統一手機、電腦與 iOS Safari 的操作層次；改善窄螢幕頂部導覽、工具列瀏覽、桌面編輯寬度，以及 iOS 安全區、鍵盤與彈窗的使用體驗。</li>
+              <li><strong>AI 助手：</strong>以 AI 助手取代原有排版工具，支援自訂 API 網址、API Key 與模型，並可自訂系統提示、輸入內容及結果框架；提供 1,200 至 5,000 tokens 輸出上限設定，可連接支援 OpenAI 相容格式的免費 API。</li>
             </ul>
           </section>
           <section className="about-section about-update">
