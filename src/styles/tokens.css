@@ -588,3 +588,22 @@ button { touch-action: manipulation; }
   .writing-tool-row button, .settings-grid button, .tool-actions button,
   .tool-inline button, .trash-actions button { transition: none; }
 }
+
+/* About dialog positioning fix: keep the dialog centered in the visible viewport
+   on phones as well as desktop, rather than pinning it to the bottom edge. */
+.about-overlay{
+  place-items:center;
+}
+.about-dialog{
+  max-height:min(88dvh,calc(var(--visual-height,100dvh) - 32px));
+}
+@media(max-width:560px){
+  .about-overlay{
+    align-items:center;
+    padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));
+  }
+  .about-dialog{
+    max-height:calc(var(--visual-height,100dvh) - max(16px,env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    border-radius:18px;
+  }
+}
