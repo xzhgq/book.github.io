@@ -607,3 +607,15 @@ button { touch-action: manipulation; }
     border-radius:18px;
   }
 }
+
+
+/* AI assistant panel: comfortable long-form prompt and result editing. */
+.ai-assistant-content{gap:10px}
+.ai-assistant-content>label{margin-top:5px;font-size:13px;font-weight:650;color:var(--ink)}
+.ai-assistant-content>input,.ai-assistant-content>textarea,.ai-assistant-content>select{
+ width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:11px;
+ background:var(--paper);color:var(--ink);font:inherit;font-size:13px;line-height:1.65;
+}
+.ai-assistant-content>textarea{resize:vertical;min-height:88px}
+.ai-assistant-content .ai-result{min-height:220px;white-space:pre-wrap}
+.ai-assistant-content .tool-actions button:disabled{opacity:.55;cursor:wait}
