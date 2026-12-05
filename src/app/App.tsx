@@ -139,7 +139,7 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
           </section></>}
           {page === 'updates' && <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.0.0</span></div>
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.0</span></div>
             <p className="about-update-date">目前版本功能與修復紀錄</p>
             <ul>
               <li><strong>寫作工具：</strong>整合簡繁轉換、大綱、詞彙、清空文字、排版、每日目標、字型及閱讀模式。</li>
@@ -193,6 +193,10 @@ export function App() {
   const [message, setMessage] = useState('');
   const [libraryNotice, setLibraryNotice] = useState('');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [breakEnabled, setBreakEnabled] = useState(false);
+  const [breakMinutes, setBreakMinutes] = useState(30);
+  const [speechRate, setSpeechRate] = useState(1);
+  const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestDraft = useRef(draft);
   const latestEditorState = useRef(draftEditorState);
@@ -615,11 +619,36 @@ export function App() {
       setDailyBaseline(baseline);
       if (saved?.date !== today) window.localStorage.setItem(baselineKey, JSON.stringify({ date: today, count: baseline }));
     }
+    if (name === 'settings') {
+      const breakSaved = JSON.parse(window.localStorage.getItem(toolStorageKey('break-reminder')) || 'null') as { enabled?: boolean; minutes?: number } | null;
+      setBreakEnabled(Boolean(breakSaved?.enabled));
+      setBreakMinutes([15, 20, 25, 30, 45, 60].includes(Number(breakSaved?.minutes)) ? Number(breakSaved?.minutes) : 30);
+      const savedRate = Number(window.localStorage.getItem(toolStorageKey('speech-rate')) || 1);
+      setSpeechRate(Number.isFinite(savedRate) ? Math.min(1.5, Math.max(0.8, savedRate)) : 1);
+    }
     if (name === 'font') {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('font')) || 'null') as { fontFamily?: string; fontSize?: number } | null;
       if (saved) { setFontFamily(saved.fontFamily || 'inherit'); setFontSize(saved.fontSize || 17); }
     }
     setToolPanel(name);
+  }
+  function startSpeech() {
+    if (!draft.trim() || !('speechSynthesis' in window)) {
+      setMessage(draft.trim() ? '目前瀏覽器不支援語音朗讀。' : '目前章節沒有可朗讀的文字。');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(draft);
+    utterance.lang = 'zh-TW';
+    utterance.rate = speechRate;
+    utterance.onstart = () => setSpeechStatus('speaking');
+    utterance.onend = () => setSpeechStatus('idle');
+    utterance.onerror = () => setSpeechStatus('idle');
+    window.speechSynthesis.speak(utterance);
+  }
+  function stopSpeech() {
+    window.speechSynthesis?.cancel();
+    setSpeechStatus('idle');
   }
   function replaceManuscriptText(next: string) {
     latestDraft.current = next; latestEditorState.current = ''; setDraft(next); setDraftEditorState('');
@@ -696,6 +725,18 @@ export function App() {
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
             <header className="tool-panel-header"><strong>{({settings:'更多工具',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
+              <div className="settings-group"><strong>寫作休息</strong><div className="tool-content">
+                <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
+                <label>提醒間隔</label><select value={breakMinutes} onChange={(event) => { const minutes = Number(event.target.value); setBreakMinutes(minutes); saveToolPreference('break-reminder', { enabled: breakEnabled, minutes }); }}>
+                  <option value={15}>15 分鐘</option><option value={20}>20 分鐘</option><option value={25}>25 分鐘</option><option value={30}>30 分鐘</option><option value={45}>45 分鐘</option><option value={60}>60 分鐘</option>
+                </select>
+                <small>開啟後，寫作頁每隔指定時間會顯示休息提醒；關閉頁面或停用後即停止計時。</small>
+              </div></div>
+              <div className="settings-group"><strong>語音朗讀</strong><div className="tool-content">
+                <label>朗讀速度：{speechRate.toFixed(1)} 倍</label><input type="range" min="0.8" max="1.5" step="0.1" value={speechRate} onChange={(event) => { const rate = Number(event.target.value); setSpeechRate(rate); saveToolPreference('speech-rate', rate); }} />
+                <div className="settings-grid"><button onClick={startSpeech}>朗讀目前章節</button><button onClick={() => { if (speechStatus === 'paused') { window.speechSynthesis.resume(); setSpeechStatus('speaking'); } else if (speechStatus === 'speaking') { window.speechSynthesis.pause(); setSpeechStatus('paused'); } }}>{speechStatus === 'paused' ? '繼續朗讀' : '暫停朗讀'}</button><button onClick={stopSpeech}>停止朗讀</button></div>
+                <small>使用瀏覽器內建語音功能，不會上傳章節文字。語音與中文發音效果依裝置及瀏覽器而異。</small>
+              </div></div>
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid"><button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button><button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button></div></div>
               <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small></div>
             </div>}
