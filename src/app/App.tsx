@@ -140,8 +140,10 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
           </section></>}
           {page === 'updates' && <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.0</span></div>
-            <p className="about-update-date">目前版本功能與修復紀錄</p>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.0</p>
             <ul>
+              <li><strong>寫作休息：</strong>新增定時休息提醒，可開啟或關閉，並設定 15 至 60 分鐘的提醒間隔。</li>
+              <li><strong>語音朗讀：</strong>新增目前章節朗讀、暫停、繼續及停止操作，並可調整朗讀速度；使用瀏覽器內建語音功能。</li>
               <li><strong>寫作工具：</strong>整合簡繁轉換、大綱、詞彙、清空文字、排版、每日目標、字型及閱讀模式。</li>
               <li><strong>編輯操作：</strong>提供版本紀錄、專注模式，以及粗體、斜體、底線、刪除線。</li>
               <li><strong>作品管理：</strong>加入左側作品選單，方便切換及管理作品。</li>
