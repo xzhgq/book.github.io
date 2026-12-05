@@ -304,7 +304,7 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .settings-check{display:flex;align-items:center;gap:9px;font-weight:500!important}
 .settings-check input{width:18px;height:18px;accent-color:var(--accent-strong)}
 .settings-grid label.settings-import{
- display:flex;align-items:center;justify-content:center;min-height:42px;padding:8px 10px;
+ position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:42px;padding:8px 10px;
  border:1px solid var(--line);border-radius:10px;background:var(--paper);
  color:var(--accent-strong);font-size:13px;text-align:center;cursor:pointer;
 }
