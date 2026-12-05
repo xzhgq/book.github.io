@@ -64,11 +64,9 @@ function PlainTextPastePlugin() {
         return paragraph;
       });
 
-      editor.update(() => {
-        const selection = $getSelection();
-        if (!selection) return;
-        selection.insertNodes(paragraphs);
-      });
+      const selection = $getSelection();
+      if (!selection) return false;
+      selection.insertNodes(paragraphs);
       return true;
     },
     COMMAND_PRIORITY_HIGH,
