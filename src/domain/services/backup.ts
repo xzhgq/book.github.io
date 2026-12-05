@@ -30,12 +30,13 @@ export function parseProjectBackup(source: string): ProjectBackup {
       !Array.isArray(value.snapshots)) {
     throw new Error('備份格式不相容或資料不完整。');
   }
+  const projectId = value.project.id as string;
   const sectionIds = new Set(value.sections.filter(isRecord).map((item) => item.id).filter((id): id is string => typeof id === 'string'));
   const documentIds = new Set(value.documents.filter(isRecord).map((item) => item.id).filter((id): id is string => typeof id === 'string'));
   const entityIds = new Set(value.storyEntities.filter(isRecord).map((item) => item.id).filter((id): id is string => typeof id === 'string'));
   if (sectionIds.size !== value.sections.length || documentIds.size !== value.documents.length ||
       entityIds.size !== value.storyEntities.length ||
-      value.sections.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== value.project.id) ||
+      value.sections.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== projectId) ||
       value.documents.some((item) => !isRecord(item) || typeof item.id !== 'string' || typeof item.sectionId !== 'string' || !sectionIds.has(item.sectionId)) ||
       value.storyEntities.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== value.project.id) ||
       value.storyRelations.some((item) => !isRecord(item) || typeof item.fromId !== 'string' || typeof item.toId !== 'string' || !entityIds.has(item.fromId) || !entityIds.has(item.toId)) ||
