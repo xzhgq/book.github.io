@@ -153,6 +153,14 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.4</span></div>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.4</p>
+            <ul>
+              <li><strong>作品管理：</strong>修正作品書名修改功能，可從「我的作品」選單直接重新命名，更新後會立即同步顯示並自動儲存。</li>
+              <li><strong>主題配色：</strong>日間主題調整為柔和奶黃色；夜間主題改為較明亮的暖灰綠色，降低背景過暗造成的閱讀負擔。</li>
+            </ul>
+          </section>
+          <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.3</span></div>
             <p className="about-update-date">2026 年 12 月 5 日｜v2.1.3</p>
             <ul><li><strong>功能調整：</strong>移除 Google OAuth 授權與 Google Drive 雲端備份，保留本機自動儲存及 JSON 匯入／匯出。</li></ul>
@@ -328,6 +336,19 @@ export function App() {
       }
       setMessage('本書匯出完成。');
     } catch { setMessage('本書匯出失敗，請稍後再試。'); }
+  }
+
+  async function renameProject(project: Project) {
+    const entered = window.prompt('請輸入新的作品名稱：', project.title);
+    if (entered === null) return;
+    const title = entered.trim();
+    if (!title) { setMessage('作品名稱不可空白。'); return; }
+    if (title === project.title) return;
+    const timestamp = now();
+    await database.projects.update(project.id, { title, updatedAt: timestamp });
+    if (activeProject?.id === project.id) setActiveProject((current) => current ? { ...current, title, updatedAt: timestamp } : current);
+    await refreshProjects();
+    setLibraryNotice('作品名稱已更新為「' + title + '」。');
   }
 
   async function deleteProject(project: Project) {
@@ -701,7 +722,7 @@ export function App() {
               {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) =>
                 <div className="works-menu-entry" key={project.id}><button className={project.id === activeProject.id ? 'works-menu-item active' : 'works-menu-item'} onClick={() => { setWorksMenuOpen(false); if (project.id !== activeProject.id) void openProject(project); }}>
                   <span>{project.title}</span><small>{project.id === activeProject.id ? '目前作品' : '繼續寫作 →'}</small>
-                </button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>
+                </button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>
               )}
             </div>
             <button className="works-menu-create" onClick={() => { setWorksMenuOpen(false); writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); void refreshProjects(); }}>＋ 新增／管理作品</button>
@@ -801,7 +822,7 @@ export function App() {
   return (
     <main className="app-shell">
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></header>
-      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
+      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       <section className="desk" aria-labelledby="desk-title">
         <div className="desk-intro"><p className="eyebrow">YOUR WRITING DESK</p><h1 id="desk-title">回到你的故事。</h1><p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；或從一個新想法開始。</p></div>
