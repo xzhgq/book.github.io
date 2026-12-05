@@ -725,22 +725,27 @@ export function App() {
         </div>
         {toolPanel && <div className="tool-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setToolPanel(null); }}>
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
-            <header className="tool-panel-header"><strong>{({settings:'更多工具',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
+            <header className="tool-panel-header"><strong>{({settings:'更多工具','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
-              <div className="settings-group"><strong>寫作休息</strong><div className="tool-content">
-                <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
-                <label>提醒間隔</label><select value={breakMinutes} onChange={(event) => { const minutes = Number(event.target.value); setBreakMinutes(minutes); saveToolPreference('break-reminder', { enabled: breakEnabled, minutes }); }}>
-                  <option value={15}>15 分鐘</option><option value={20}>20 分鐘</option><option value={25}>25 分鐘</option><option value={30}>30 分鐘</option><option value={45}>45 分鐘</option><option value={60}>60 分鐘</option>
-                </select>
-                <small>開啟後，寫作頁每隔指定時間會顯示休息提醒；關閉頁面或停用後即停止計時。</small>
+              <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
+                <button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button>
+                <button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button>
+                <button onClick={() => openTool('break-settings')}>寫作休息</button>
+                <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>語音朗讀</strong><div className="tool-content">
-                <label>朗讀速度：{speechRate.toFixed(1)} 倍</label><input type="range" min="0.8" max="1.5" step="0.1" value={speechRate} onChange={(event) => { const rate = Number(event.target.value); setSpeechRate(rate); saveToolPreference('speech-rate', rate); }} />
-                <div className="settings-grid"><button onClick={startSpeech}>朗讀目前章節</button><button onClick={() => { if (speechStatus === 'paused') { window.speechSynthesis.resume(); setSpeechStatus('speaking'); } else if (speechStatus === 'speaking') { window.speechSynthesis.pause(); setSpeechStatus('paused'); } }}>{speechStatus === 'paused' ? '繼續朗讀' : '暫停朗讀'}</button><button onClick={stopSpeech}>停止朗讀</button></div>
-                <small>使用瀏覽器內建語音功能，不會上傳章節文字。語音與中文發音效果依裝置及瀏覽器而異。</small>
-              </div></div>
-              <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid"><button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button><button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button></div></div>
               <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small></div>
+            </div>}
+            {toolPanel === 'break-settings' && <div className="tool-content">
+              <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
+              <label>提醒間隔</label><select value={breakMinutes} onChange={(event) => { const minutes = Number(event.target.value); setBreakMinutes(minutes); saveToolPreference('break-reminder', { enabled: breakEnabled, minutes }); }}>
+                <option value={15}>15 分鐘</option><option value={20}>20 分鐘</option><option value={25}>25 分鐘</option><option value={30}>30 分鐘</option><option value={45}>45 分鐘</option><option value={60}>60 分鐘</option>
+              </select>
+              <small>開啟後，寫作頁每隔指定時間會顯示休息提醒。</small>
+            </div>}
+            {toolPanel === 'speech-settings' && <div className="tool-content">
+              <label>朗讀速度：{speechRate.toFixed(1)} 倍</label><input type="range" min="0.8" max="1.5" step="0.1" value={speechRate} onChange={(event) => { const rate = Number(event.target.value); setSpeechRate(rate); saveToolPreference('speech-rate', rate); }} />
+              <div className="settings-grid"><button onClick={startSpeech}>朗讀目前章節</button><button onClick={() => { if (speechStatus === 'paused') { window.speechSynthesis.resume(); setSpeechStatus('speaking'); } else if (speechStatus === 'speaking') { window.speechSynthesis.pause(); setSpeechStatus('paused'); } }}>{speechStatus === 'paused' ? '繼續朗讀' : '暫停朗讀'}</button><button onClick={stopSpeech}>停止朗讀</button></div>
+              <small>使用瀏覽器內建語音功能，不會上傳章節文字；發音效果依裝置及瀏覽器而異。</small>
             </div>}
             {toolPanel === 'convert' && <div className="tool-content"><p>轉換目前章節全文。轉換後可使用版本紀錄還原。</p><div className="tool-actions"><button onClick={() => { convertChinese('traditional'); setToolPanel(null); }}>轉為繁體</button><button onClick={() => { convertChinese('simplified'); setToolPanel(null); }}>轉為簡體</button></div><small>內建常用字對照，部分異體字、詞彙及專有名詞請自行校對。</small></div>}
             {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
