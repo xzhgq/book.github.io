@@ -469,3 +469,122 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .trash-actions button{min-height:34px;padding:0 9px;font-size:11px;white-space:nowrap}
 .trash-actions .trash-danger{border:1px solid #b96c63;background:transparent;color:#b96c63}
 @media(max-width:560px){.trash-list li{align-items:flex-start;flex-direction:column}.trash-actions{width:100%}.trash-actions button{flex:1}}
+
+
+/* v2.1.4 interface refinement: clearer hierarchy and device-aware writing controls. */
+button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+.writing-header {
+  position: relative;
+  z-index: 6;
+  min-height: 62px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+}
+.writing-heading { min-width: 0; }
+.writing-heading strong, .writing-heading span { max-width: 100%; }
+.manuscript {
+  width: min(100%, 1160px);
+  margin-inline: auto;
+}
+.writing-tool-row {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  scroll-padding-inline: 12px;
+}
+.writing-tool-row button {
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+.writing-tool-row button:active { transform: translateY(1px); }
+.tool-panel, .snapshot-panel, .about-dialog {
+  overscroll-behavior: contain;
+}
+.tool-panel-header { position: sticky; top: -18px; z-index: 2; background: var(--surface); }
+.settings-grid button, .tool-actions button, .tool-inline button,
+.trash-actions button { transition: background-color .16s ease, border-color .16s ease; }
+@media (min-width: 721px) {
+  .writing-header { position: sticky; top: 0; }
+  .manuscript { padding-top: clamp(22px, 3vh, 38px); }
+  .writing-tool-row {
+    position: sticky;
+    top: 62px;
+    z-index: 4;
+    padding: 10px 0 12px;
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  .lexical-content { max-width: 100%; }
+}
+@media (max-width: 720px) {
+  .writing-header {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    padding-top: max(7px, env(safe-area-inset-top));
+    padding-bottom: 8px;
+  }
+  .writing-header .works-menu-trigger {
+    min-height: 40px;
+    padding-inline: 9px;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .writing-header .writing-home-button {
+    min-height: 40px;
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+  .writing-header .writing-heading {
+    grid-column: 3;
+    align-items: flex-end;
+    text-align: right;
+  }
+  .writing-header .writing-heading strong { font-size: 12px; }
+  .writing-header .writing-heading span { font-size: 11px; }
+  .writing-header .writing-actions {
+    grid-column: 4;
+    gap: 0;
+  }
+  .writing-header .header-info-link { display: none; }
+  .gear-button { min-width: 40px; min-height: 40px; }
+  .writing-tool-row {
+    position: relative;
+    margin-inline: -2px;
+    padding-inline: 2px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .writing-tool-row::-webkit-scrollbar { display: none; }
+  .writing-tool-row button { min-height: 40px; scroll-snap-align: start; }
+  .manuscript-topline { gap: 8px; }
+  .manuscript-status { line-height: 1.6; }
+  .tool-overlay, .snapshot-overlay, .about-overlay {
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .tool-panel, .snapshot-panel, .about-dialog {
+    max-height: calc(var(--visual-height, 100dvh) - 16px);
+  }
+  .tool-panel { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@supports (-webkit-touch-callout: none) {
+  html, body, #root { min-height: -webkit-fill-available; }
+  .writing-app { min-height: var(--visual-height, 100dvh); }
+  .writing-header { padding-top: max(8px, env(safe-area-inset-top)); }
+  .tool-content input:not([type="range"]), .tool-content select,
+  .tool-content textarea, .tool-panel input:not([type="range"]),
+  .tool-panel select, .tool-panel textarea {
+    font-size: 16px;
+  }
+  .tool-panel, .snapshot-panel, .about-dialog {
+    -webkit-overflow-scrolling: touch;
+  }
+  .lexical-content, .lexical-editor [contenteditable="true"] {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .writing-tool-row button, .settings-grid button, .tool-actions button,
+  .tool-inline button, .trash-actions button { transition: none; }
+}
