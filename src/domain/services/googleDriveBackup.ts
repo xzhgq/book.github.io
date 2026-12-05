@@ -42,6 +42,8 @@ function loadGoogleIdentity(): Promise<void> {
   });
 }
 
+export function preloadGoogleIdentity(): void { void loadGoogleIdentity().catch(() => undefined); }
+
 function requestGoogleAccessToken(clientId: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const client = window.google?.accounts.oauth2.initTokenClient({
@@ -83,7 +85,7 @@ type DriveFile = { id: string; name?: string; webViewLink?: string };
 
 export async function backupLibraryToGoogleDrive(clientId: string, json: string): Promise<string | null> {
   if (!clientId.trim()) throw new Error('網站尚未設定 Google OAuth Client ID，暫時無法使用 Google 雲端備份。');
-  await loadGoogleIdentity();
+  if (!window.google?.accounts.oauth2) throw new Error('Google 授權服務仍在載入，請稍後再按一次。');
   const token = await requestGoogleAccessToken(clientId);
   const storageKey = `cloud-manuscript-drive-${clientId}`;
   let folderId = localStorage.getItem(`${storageKey}-folder`);
