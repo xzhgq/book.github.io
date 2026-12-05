@@ -3,7 +3,6 @@ type GoogleTokenClient = { requestAccessToken: (options?: { prompt?: string }) =
 type GoogleIdentity = {
   accounts: {
     oauth2: {
-      revoke: (token: string, callback?: () => void) => void;
       initTokenClient: (options: {
         client_id: string;
         scope: string;
@@ -105,35 +104,7 @@ export function authorizeGoogleDrive(clientId: string): Promise<string> {
   return requestGoogleAccessToken(clientId);
 }
 
-const GOOGLE_TOKEN_KEY = 'cloud-manuscript-google-drive-token';
-
-export function hasGoogleDriveConnection(): boolean {
-  try { return Boolean(window.sessionStorage.getItem(GOOGLE_TOKEN_KEY)); }
-  catch { return false; }
-}
-
-export function disconnectGoogleDrive(): Promise<void> {
-  const token = (() => {
-    try { return window.sessionStorage.getItem(GOOGLE_TOKEN_KEY); }
-    catch { return null; }
-  })();
-  if (!token) return Promise.reject(new Error('目前沒有可撤銷的工作階段授權。若要完全移除應用程式存取權，請前往 Google 帳戶的第三方連線設定。'));
-  return new Promise((resolve, reject) => {
-    const revoke = window.google?.accounts.oauth2.revoke;
-    if (!revoke) {
-      try { window.sessionStorage.removeItem(GOOGLE_TOKEN_KEY); } catch { /* storage unavailable */ }
-      reject(new Error('Google 授權服務尚未載入，請重新整理頁面後再解除連結。'));
-      return;
-    }
-    revoke(token, () => {
-      try { window.sessionStorage.removeItem(GOOGLE_TOKEN_KEY); } catch { /* storage unavailable */ }
-      resolve();
-    });
-  });
-}
-
 export async function backupLibraryToGoogleDrive(token: string, json: string): Promise<string | null> {
-  try { window.sessionStorage.setItem(GOOGLE_TOKEN_KEY, token); } catch { /* session storage may be unavailable */ }
   const folderQuery = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
   const folders = await driveRequest<{ files: DriveFile[] }>(
     `https://www.googleapis.com/drive/v3/files?q=${folderQuery}&spaces=drive&pageSize=10&fields=files(id,name)`, token,
