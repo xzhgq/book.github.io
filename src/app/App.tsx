@@ -139,8 +139,13 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
           </section></>}
           {page === 'updates' && <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.0</span></div>
-            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.0</p>
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.1</span></div>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.1</p>
+            <ul>
+              <li><strong>寫作資訊：</strong>在「正在寫作」旁同步顯示字數與字元數。</li>
+              <li><strong>自動儲存提示：</strong>明確顯示自動儲存中、已自動儲存或儲存失敗，並提示定期備份。</li>
+              <li><strong>跨裝置版面：</strong>調整寫作區底部分隔線，讓線條延伸填滿編輯區寬度，兼顧電腦與 iOS 螢幕。</li>
+            </ul>
             <ul>
               <li><strong>寫作休息：</strong>新增定時休息提醒，可開啟或關閉，並設定 15 至 60 分鐘的提醒間隔。</li>
               <li><strong>語音朗讀：</strong>新增目前章節朗讀、暫停、繼續及停止操作，並可調整朗讀速度；使用瀏覽器內建語音功能。</li>
@@ -701,7 +706,7 @@ export function App() {
             </form>
           </aside>
           <section className="manuscript" aria-label="正文編輯區">
-            <div className="manuscript-topline"><span>{readingMode ? '閱讀模式' : '正在寫作'}</span><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '儲存中…' : saveState === 'error' ? '儲存失敗，請重試' : '已儲存'}</span></div>
+            <div className="manuscript-topline"><div className="manuscript-writing-meta"><span>{readingMode ? '閱讀模式' : '正在寫作'}</span><span className="manuscript-counts">字數 {wordCount.toLocaleString()} · 字元 {characterCount.toLocaleString()}</span></div><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '自動儲存中…' : saveState === 'error' ? '自動儲存失敗，請重試' : '已自動儲存'}</span></div>
             <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => setToolPanel('layout')}>排版</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
             <input className="chapter-title-input" aria-label="章節標題" value={activeSection.title} onChange={async (event) => {
               const title = event.target.value;
@@ -720,7 +725,7 @@ export function App() {
               readOnly={readingMode} fontFamily={fontFamily} fontSize={fontSize}
               onRegisterFormat={(handler) => { formatHandler.current = handler; }}
             />
-            <div className="manuscript-status"><span>{wordCount.toLocaleString()} 個詞 · {characterCount.toLocaleString()} 字元</span><span>{message || '內容會自動儲存在本機'}</span></div>
+            <div className="manuscript-status"><span>{message || '內容會自動儲存至目前裝置的瀏覽器'}</span><span>請定期匯出備份</span></div>
           </section>
         </div>
         {toolPanel && <div className="tool-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setToolPanel(null); }}>
