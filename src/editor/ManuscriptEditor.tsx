@@ -51,10 +51,15 @@ function PlainTextPastePlugin() {
       event.preventDefault();
       event.stopPropagation();
 
-      const normalized = plainText.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '');
-      // Any whitespace-only line, including full-width spaces, separates paragraphs.
-      // Consecutive blank lines collapse into one paragraph boundary.
-      const blocks = normalized.split(/\n(?:[^\S\n]*\n)+/u).filter((block) => block.length > 0);
+      const normalized = plainText
+        .replace(/\r\n?/g, '\n')
+        .replace(/[\u2028\u2029]/g, '\n')
+        .replace(/^\n+|\n+$/g, '');
+      // Empty-looking lines also count when they contain full-width spaces,
+      // non-breaking spaces, zero-width spaces, or a BOM.
+      const blocks = normalized
+        .split(/\n(?:[\t \u00A0\u3000\u200B\uFEFF]*\n)+/u)
+        .filter((block) => block.trim().length > 0);
       const paragraphs = blocks.map((block) => {
         const paragraph = $createParagraphNode();
         block.split('\n').forEach((line, index) => {
