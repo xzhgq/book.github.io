@@ -100,7 +100,7 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <h4>💾 四、備份與匯出</h4>
             <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
             <ul>
-              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li><li>將全部作品備份至使用者自己的 Google Drive。</li>
             </ul>
             <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
             <h4>🌙 五、主題與跨裝置介面</h4>
@@ -288,7 +288,7 @@ export function App() {
   async function backupAllToGoogleDrive() {
     const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '';
     if (!clientId.trim()) {
-      setGoogleBackupStatus('尚未完成 Google 雲端服務設定，請稍後再試。');
+      setGoogleBackupStatus('尚未設定 Google OAuth Client ID；完成 Google Cloud 與 Cloudflare Pages 設定後即可使用。');
       return;
     }
     setGoogleBackupStatus('請選擇 Google 帳號並授權備份…');
@@ -763,7 +763,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void backupAllToGoogleDrive()}>備份至 Google 雲端硬碟</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void backupAllToGoogleDrive()}>備份至 Google 雲端硬碟</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>Google 備份會存放在你自己的雲端硬碟；每次備份都需要授權 Google 帳號。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
             </div>}
             {toolPanel === 'break-settings' && <div className="tool-content">
               <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
