@@ -300,6 +300,8 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .settings-group{display:flex;flex-direction:column;gap:10px}
 .settings-group>strong{font-size:14px;color:var(--muted)}
 .settings-group>small{font-size:12px;color:var(--muted);line-height:1.6}
+.settings-check{display:flex;align-items:center;gap:9px;font-weight:500!important}
+.settings-check input{width:18px;height:18px;accent-color:var(--accent-strong)}
 .settings-grid label.settings-import{
  display:flex;align-items:center;justify-content:center;min-height:42px;padding:8px 10px;
  border:1px solid var(--line);border-radius:10px;background:var(--paper);
