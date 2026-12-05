@@ -202,6 +202,8 @@ export function App() {
   const [message, setMessage] = useState('');
   const [libraryNotice, setLibraryNotice] = useState('');
   const [googleBackupStatus, setGoogleBackupStatus] = useState('');
+  const [googleIdentityReady, setGoogleIdentityReady] = useState(false);
+  const [googleBackupBusy, setGoogleBackupBusy] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [breakEnabled, setBreakEnabled] = useState(false);
   const [breakMinutes, setBreakMinutes] = useState(30);
@@ -221,7 +223,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    preloadGoogleIdentity();
+    void preloadGoogleIdentity().then(() => setGoogleIdentityReady(true)).catch((error) => {
+      setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 授權程式載入失敗，請重新整理頁面。');
+    });
     let active = true;
     void refreshProjects().finally(() => { if (active) setReady(true); });
     return () => { active = false; };
@@ -286,12 +290,19 @@ export function App() {
   }
 
   async function backupAllToGoogleDrive() {
+    setGoogleBackupBusy(true);
     const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '';
     if (!clientId.trim()) {
       setGoogleBackupStatus('尚未設定 Google OAuth Client ID；完成 Google Cloud 與 Cloudflare Pages 設定後即可使用。');
+      setGoogleBackupBusy(false);
       return;
     }
-    setGoogleBackupStatus('請選擇 Google 帳號並授權備份…');
+    if (!googleIdentityReady) {
+      setGoogleBackupStatus('Google 授權程式尚未載入完成，請稍候再按一次。');
+      setGoogleBackupBusy(false);
+      return;
+    }
+    setGoogleBackupStatus('正在開啟 Google 帳號授權…');
     try {
       // Start the Google consent popup immediately within this button click.
       const authorization = authorizeGoogleDrive(clientId);
@@ -303,6 +314,8 @@ export function App() {
       setGoogleBackupStatus(`已備份 ${liveProjects.length} 部作品至你的 Google Drive。`);
     } catch (error) {
       setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 雲端備份失敗，請稍後再試。');
+    } finally {
+      setGoogleBackupBusy(false);
     }
   }
 
@@ -763,7 +776,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void backupAllToGoogleDrive()}>備份至 Google 雲端硬碟</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>Google 備份會存放在你自己的雲端硬碟；每次備份都需要授權 Google 帳號。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button type="button" disabled={!googleIdentityReady || googleBackupBusy} onClick={() => void backupAllToGoogleDrive()}>{googleBackupBusy ? '正在備份…' : googleIdentityReady ? '備份至 Google 雲端硬碟' : 'Google 授權載入中…'}</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>Google 備份會存放在你自己的雲端硬碟；每次備份都需要授權 Google 帳號。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
             </div>}
             {toolPanel === 'break-settings' && <div className="tool-content">
               <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
