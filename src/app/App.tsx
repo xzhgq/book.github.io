@@ -159,6 +159,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>作品管理：</strong>修正作品書名修改功能，可從「我的作品」選單直接重新命名，更新後會立即同步顯示並自動儲存。</li>
               <li><strong>主題配色：</strong>日間主題調整為柔和奶黃色；夜間主題改為較明亮的暖灰綠色，降低背景過暗造成的閱讀負擔。</li>
               <li><strong>電腦版章節選單：</strong>左側章節欄預設收起，點擊寫作頁的「章節」按鈕即可從左側展開；可按關閉或點擊遮罩收起，讓正文保有更寬敞的編輯空間，手機版維持原有章節列操作。</li>
+              <li><strong>跨裝置視窗定位：</strong>修正從電腦版切回手機版後，工具與設定小視窗可能向下偏移的問題；同步更新可視畫面尺寸與位置，讓視窗重新對齊目前螢幕。</li>
+              <li><strong>稿子回收桶：</strong>在「匯出本書 Word」下方新增回收桶入口，可查看已刪除的作品及章節，支援還原與永久刪除，避免誤刪稿件無法找回。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -220,6 +222,8 @@ export function App() {
   const [showFocusChapters, setShowFocusChapters] = useState(false);
   const [snapshotHistory, setSnapshotHistory] = useState<Snapshot[]>([]);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
+  const [trashProjects, setTrashProjects] = useState<Project[]>([]);
+  const [trashSections, setTrashSections] = useState<Array<{ section: StorySection; projectTitle: string }>>([]);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [message, setMessage] = useState('');
   const [libraryNotice, setLibraryNotice] = useState('');
@@ -262,11 +266,18 @@ export function App() {
       window.document.documentElement.style.setProperty('--visual-offset-top', `${viewport.offsetTop}px`);
     };
     update();
-    viewport.addEventListener('resize', update);
+    const syncViewport = () => { update(); window.requestAnimationFrame(update); };
+    viewport.addEventListener('resize', syncViewport);
     viewport.addEventListener('scroll', update);
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    window.addEventListener('pageshow', syncViewport);
     return () => {
-      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('resize', syncViewport);
       viewport.removeEventListener('scroll', update);
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+      window.removeEventListener('pageshow', syncViewport);
     };
   }, []);
 
@@ -340,6 +351,86 @@ export function App() {
     } catch { setMessage('本書匯出失敗，請稍後再試。'); }
   }
 
+  async function refreshTrash() {
+    const [allProjects, allSections] = await Promise.all([database.projects.toArray(), database.sections.toArray()]);
+    const deletedProjects = allProjects.filter((item) => Boolean(item.deletedAt)).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
+    const deletedProjectIds = new Set(deletedProjects.map((item) => item.id));
+    const liveProjectNames = new Map(allProjects.filter((item) => !item.deletedAt).map((item) => [item.id, item.title]));
+    const deletedChapters = allSections.filter((item) => Boolean(item.deletedAt) && !deletedProjectIds.has(item.projectId) && liveProjectNames.has(item.projectId))
+      .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
+      .map((section) => ({ section, projectTitle: liveProjectNames.get(section.projectId) ?? '未命名作品' }));
+    setTrashProjects(deletedProjects);
+    setTrashSections(deletedChapters);
+  }
+
+  async function restoreProject(project: Project) {
+    const timestamp = now();
+    await database.transaction('rw', [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots], async () => {
+      const projectSections = await database.sections.where('projectId').equals(project.id).toArray();
+      const sectionIds = projectSections.map((item) => item.id);
+      const docs = sectionIds.length ? await database.documents.where('sectionId').anyOf(sectionIds).toArray() : [];
+      const documentIds = docs.map((item) => item.id);
+      await database.projects.update(project.id, { deletedAt: undefined, updatedAt: timestamp });
+      await database.sections.where('projectId').equals(project.id).modify({ deletedAt: undefined, updatedAt: timestamp });
+      if (sectionIds.length) await database.documents.where('sectionId').anyOf(sectionIds).modify({ deletedAt: undefined, updatedAt: timestamp });
+      await database.storyEntities.where('projectId').equals(project.id).modify({ deletedAt: undefined, updatedAt: timestamp });
+      await database.storyRelations.where('projectId').equals(project.id).modify({ deletedAt: undefined, updatedAt: timestamp });
+      if (documentIds.length) await database.snapshots.where('documentId').anyOf(documentIds).modify({ deletedAt: undefined, updatedAt: timestamp });
+    });
+    await refreshProjects(); await refreshTrash();
+    setLibraryNotice('已從稿子回收桶還原作品「' + project.title + '」。');
+  }
+
+  async function permanentlyDeleteProject(project: Project) {
+    if (!window.confirm('確定要永久刪除「' + project.title + '」及其所有章節、正文與版本紀錄？此操作無法復原。')) return;
+    await database.transaction('rw', [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots], async () => {
+      const projectSections = await database.sections.where('projectId').equals(project.id).toArray();
+      const sectionIds = projectSections.map((item) => item.id);
+      const docs = sectionIds.length ? await database.documents.where('sectionId').anyOf(sectionIds).toArray() : [];
+      const documentIds = docs.map((item) => item.id);
+      if (documentIds.length) await database.snapshots.where('documentId').anyOf(documentIds).delete();
+      if (sectionIds.length) await database.documents.where('sectionId').anyOf(sectionIds).delete();
+      await database.sections.where('projectId').equals(project.id).delete();
+      await database.storyRelations.where('projectId').equals(project.id).delete();
+      await database.storyEntities.where('projectId').equals(project.id).delete();
+      await database.projects.delete(project.id);
+    });
+    await refreshTrash();
+    setLibraryNotice('已永久刪除作品「' + project.title + '」。');
+  }
+
+  async function restoreTrashedSection(section: StorySection) {
+    const timestamp = now();
+    const doc = await database.documents.where('sectionId').equals(section.id).first();
+    await database.transaction('rw', [database.sections, database.documents, database.snapshots], async () => {
+      await database.sections.update(section.id, { deletedAt: undefined, updatedAt: timestamp });
+      if (doc) {
+        await database.documents.update(doc.id, { deletedAt: undefined, updatedAt: timestamp });
+        await database.snapshots.where('documentId').equals(doc.id).modify({ deletedAt: undefined, updatedAt: timestamp });
+      }
+    });
+    if (activeProject?.id === section.projectId) {
+      const restored = await database.sections.where('projectId').equals(section.projectId).sortBy('sortKey');
+      setSections(restored.filter((item) => !item.deletedAt));
+    }
+    await refreshTrash();
+    setLibraryNotice('已還原章節「' + section.title + '」。');
+  }
+
+  async function permanentlyDeleteSection(section: StorySection) {
+    if (!window.confirm('確定要永久刪除章節「' + section.title + '」及其正文、版本紀錄？此操作無法復原。')) return;
+    const doc = await database.documents.where('sectionId').equals(section.id).first();
+    await database.transaction('rw', [database.sections, database.documents, database.snapshots], async () => {
+      if (doc) {
+        await database.snapshots.where('documentId').equals(doc.id).delete();
+        await database.documents.delete(doc.id);
+      }
+      await database.sections.delete(section.id);
+    });
+    await refreshTrash();
+    setLibraryNotice('已永久刪除章節「' + section.title + '」。');
+  }
+
   async function renameProject(project: Project) {
     const entered = window.prompt('請輸入新的作品名稱：', project.title);
     if (entered === null) return;
@@ -354,7 +445,7 @@ export function App() {
   }
 
   async function deleteProject(project: Project) {
-    if (!window.confirm('確定要刪除作品「' + project.title + '」及其所有章節、正文與版本紀錄嗎？此操作無法在介面中復原。')) return;
+    if (!window.confirm('確定將作品「' + project.title + '」移至稿子回收桶？你之後可以還原或永久刪除。')) return;
     const timestamp = now();
     await database.transaction('rw', [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots], async () => {
       await database.projects.update(project.id, { deletedAt: timestamp, updatedAt: timestamp });
@@ -379,7 +470,7 @@ export function App() {
   async function deleteSection(section: StorySection) {
     if (!activeProject) return;
     if (sections.length <= 1) { setMessage('每部作品至少保留一個章節。'); return; }
-    if (!window.confirm('確定要刪除章節「' + section.title + '」及其正文與版本紀錄嗎？')) return;
+    if (!window.confirm('確定將章節「' + section.title + '」移至稿子回收桶？你之後可以還原或永久刪除。')) return;
     if (activeSection?.id === section.id) await saveNow();
     const timestamp = now();
     const doc = await database.documents.where('sectionId').equals(section.id).first();
@@ -769,7 +860,7 @@ export function App() {
         </div>
         {toolPanel && <div className="tool-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setToolPanel(null); }}>
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
-            <header className="tool-panel-header"><strong>{({settings:'更多工具','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
+            <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
                 <button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button>
@@ -777,7 +868,17 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+            </div>}
+            {toolPanel === 'trash' && <div className="tool-content trash-content">
+              <p>刪除的作品與章節會先移到這裡。還原後會回到原本作品；永久刪除後便無法復原。</p>
+              <div className="trash-group"><strong>已刪除的作品</strong>
+                {trashProjects.length === 0 ? <small>目前沒有已刪除的作品。</small> : <ul className="trash-list">{trashProjects.map((project) => <li key={project.id}><div><strong>{project.title}</strong><small>刪除於 {new Date(project.deletedAt ?? project.updatedAt).toLocaleString()}</small></div><div className="trash-actions"><button onClick={() => void restoreProject(project)}>還原</button><button className="trash-danger" onClick={() => void permanentlyDeleteProject(project)}>永久刪除</button></div></li>)}</ul>}
+              </div>
+              <div className="trash-group"><strong>已刪除的章節</strong>
+                {trashSections.length === 0 ? <small>目前沒有已刪除的章節。</small> : <ul className="trash-list">{trashSections.map(({section,projectTitle}) => <li key={section.id}><div><strong>{section.title}</strong><small>{projectTitle} · 刪除於 {new Date(section.deletedAt ?? section.updatedAt).toLocaleString()}</small></div><div className="trash-actions"><button onClick={() => void restoreTrashedSection(section)}>還原</button><button className="trash-danger" onClick={() => void permanentlyDeleteSection(section)}>永久刪除</button></div></li>)}</ul>}
+              </div>
+              <button type="button" onClick={() => void refreshTrash()}>重新整理回收桶</button>
             </div>}
             {toolPanel === 'break-settings' && <div className="tool-content">
               <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>

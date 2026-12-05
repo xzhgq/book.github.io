@@ -452,3 +452,20 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  .chapter-menu-close{display:inline-grid;place-items:center;min-width:34px;min-height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--muted);font-size:22px;line-height:1}
 }
 @media(max-width:720px){.chapter-menu-trigger{display:none}}
+
+
+/* Re-anchor fixed dialogs to the current visual viewport after desktop/mobile mode changes. */
+.tool-overlay,.snapshot-overlay,.about-overlay{inset:auto 0 auto;top:var(--visual-offset-top,0px);height:var(--visual-height,100dvh);min-height:0;}
+.trash-content{gap:16px}
+.trash-group{display:grid;gap:8px}
+.trash-group>strong{font-size:13px;color:var(--ink)}
+.trash-group>small{color:var(--muted)}
+.trash-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.trash-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.trash-list li>div:first-child{display:grid;min-width:0;gap:4px}
+.trash-list li>div:first-child strong{overflow-wrap:anywhere;font-size:13px;color:var(--ink)}
+.trash-list li small{font-size:10px;color:var(--muted)}
+.trash-actions{display:flex;flex:0 0 auto;gap:5px}
+.trash-actions button{min-height:34px;padding:0 9px;font-size:11px;white-space:nowrap}
+.trash-actions .trash-danger{border:1px solid #b96c63;background:transparent;color:#b96c63}
+@media(max-width:560px){.trash-list li{align-items:flex-start;flex-direction:column}.trash-actions{width:100%}.trash-actions button{flex:1}}
