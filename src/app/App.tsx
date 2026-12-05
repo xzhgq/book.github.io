@@ -8,200 +8,12 @@ import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 const now = () => Date.now();
 const id = () => crypto.randomUUID();
 
-function createStoredZip(files: Array<{ name: string; content: string }>): Blob {
-  const encoder = new TextEncoder();
-  const crc32 = (bytes: Uint8Array) => {
-    let crc = 0xffffffff;
-    for (const byte of bytes) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  };
-  const chunks: Uint8Array[] = [], central: Uint8Array[] = [];
-  let offset = 0;
-  for (const file of files) {
-    const name = encoder.encode(file.name), data = encoder.encode(file.content), crc = crc32(data);
-    const local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
-    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
-    lv.setUint16(8, 0, true); lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true);
-    lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
-    local.set(name, 30); local.set(data, 30 + name.length); chunks.push(local);
-    const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
-    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint32(16, crc, true);
-    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
-    cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
-    entry.set(name, 46); central.push(entry); offset += local.length;
-  }
-  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
-  const end = new Uint8Array(22), ev = new DataView(end.buffer);
-  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true);
-  ev.setUint16(10, files.length, true); ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
-  const archive = new Uint8Array(offset + centralSize + end.length);
-  let position = 0;
-  for (const part of [...chunks, ...central, end]) { archive.set(part, position); position += part.length; }
-  return new Blob([archive.buffer as ArrayBuffer], { type: 'application/epub+zip' });
-}
-
 function normalizeImportedManuscript(value: string): string {
   return value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
     .replace(/[\u2028\u2029]/g, '\n')
     .split(/\n[\t \u00A0\u3000\u200B\uFEFF]*\n+/)
     .map((paragraph) => paragraph.replace(/\n/g, ' ').replace(/[\t \u00A0\u3000]+/g, ' ').trim())
     .filter(Boolean).join('\n');
-}
-
-function htmlDocumentToText(source: string): string {
-  const parsed = new DOMParser().parseFromString(source, 'text/html');
-  parsed.querySelectorAll('script,style,head,nav,footer').forEach((node) => node.remove());
-  const blocks = Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,div'))
-    .filter((node) => !Array.from(node.children).some((child) => child.matches('p,h1,h2,h3,h4,li,blockquote,pre,div')));
-  const text = blocks.map((node) => (node.textContent ?? '').trim()).filter(Boolean).join('\n');
-  return text || (parsed.body.textContent ?? '');
-}
-
-
-function htmlDocumentToBook(source: string, fallbackTitle: string): { title: string; chapters: Array<{ title: string; text: string }> } {
-  const parsed = new DOMParser().parseFromString(source, 'text/html');
-  parsed.querySelectorAll('script,style,head,nav,footer').forEach((node) => node.remove());
-  const title = (parsed.querySelector('h1')?.textContent || parsed.title || fallbackTitle).trim();
-  const chapters: Array<{ title: string; text: string }> = [];
-  let current = { title: '第一章', text: '' };
-  let hasHeading = false;
-  const append = (value: string) => { const text = value.trim(); if (text) current.text += (current.text ? '\n\n' : '') + text; };
-  for (const node of Array.from(parsed.body.children)) {
-    const tag = node.tagName.toLowerCase();
-    const value = (node.textContent ?? '').trim();
-    if (!value) continue;
-    if (tag === 'h1') continue;
-    if (tag === 'h2') {
-      if (current.text.trim() || hasHeading) chapters.push(current);
-      current = { title: value, text: '' };
-      hasHeading = true;
-    } else if (['p','div','blockquote','pre','li'].includes(tag)) append(value);
-  }
-  if (current.text.trim() || !chapters.length) chapters.push(current);
-  return { title: title || fallbackTitle, chapters };
-}
-
-async function readZipTextEntries(file: File): Promise<Map<string, string>> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let end = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
-    if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
-  }
-  if (end < 0) throw new Error('EPUB 壓縮檔結構錯誤，無法讀取。');
-  const count = view.getUint16(end + 10, true);
-  let offset = view.getUint32(end + 16, true);
-  const decoder = new TextDecoder();
-  const entries = new Map<string, string>();
-  for (let i = 0; i < count; i++) {
-    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error('EPUB 目錄資料損毀。');
-    const method = view.getUint16(offset + 10, true);
-    const compressedSize = view.getUint32(offset + 20, true);
-    const nameLength = view.getUint16(offset + 28, true);
-    const extraLength = view.getUint16(offset + 30, true);
-    const commentLength = view.getUint16(offset + 32, true);
-    const localOffset = view.getUint32(offset + 42, true);
-    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
-    const localNameLength = view.getUint16(localOffset + 26, true);
-    const localExtraLength = view.getUint16(localOffset + 28, true);
-    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
-    const compressed = bytes.slice(dataStart, dataStart + compressedSize);
-    if (!name.endsWith('/')) {
-      let content: Uint8Array;
-      if (method === 0) content = compressed;
-      else if (method === 8) {
-        if (typeof DecompressionStream === 'undefined') throw new Error('此瀏覽器不支援 EPUB 解壓，請改用最新版 Chrome。');
-        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        content = new Uint8Array(await new Response(stream).arrayBuffer());
-      } else throw new Error('EPUB 使用不支援的壓縮格式。');
-      entries.set(name, decoder.decode(content));
-    }
-    offset += 46 + nameLength + extraLength + commentLength;
-  }
-  return entries;
-}
-
-async function docxToText(file: File): Promise<string> {
-  const entries = await readZipTextEntries(file);
-  const documentXml = entries.get('word/document.xml');
-  if (!documentXml) throw new Error('DOCX 缺少 Word 正文資料，檔案可能已損毀。');
-  const xml = new DOMParser().parseFromString(documentXml, 'application/xml');
-  const paragraphs = Array.from(xml.getElementsByTagNameNS('*', 'p')).map((paragraph) => {
-    const parts: string[] = [];
-    for (const node of Array.from(paragraph.getElementsByTagNameNS('*', '*'))) {
-      if (node.localName === 't') parts.push(node.textContent ?? '');
-      else if (node.localName === 'tab') parts.push('\t');
-      else if (node.localName === 'br' || node.localName === 'cr') parts.push('\n');
-    }
-    return parts.join('');
-  }).filter((paragraph) => paragraph.trim());
-  if (!paragraphs.length) throw new Error('DOCX 沒有可讀取的正文。');
-  return paragraphs.join('\n\n');
-}
-
-async function epubToText(file: File): Promise<string> {
-  const entries = await readZipTextEntries(file);
-  const container = entries.get('META-INF/container.xml');
-  if (!container) throw new Error('EPUB 缺少 container.xml，檔案不是有效 EPUB。');
-  const containerDoc = new DOMParser().parseFromString(container, 'application/xml');
-  const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
-  if (!opfPath) throw new Error('EPUB 找不到書籍目錄。');
-  const opf = entries.get(opfPath);
-  if (!opf) throw new Error('EPUB 書籍目錄檔遺失。');
-  const opfDoc = new DOMParser().parseFromString(opf, 'application/xml');
-  const base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
-  const manifest = new Map(Array.from(opfDoc.querySelectorAll('manifest item')).map((item) => [item.getAttribute('id') ?? '', item.getAttribute('href') ?? '']));
-  const chapters: string[] = [];
-  for (const item of Array.from(opfDoc.querySelectorAll('spine itemref'))) {
-    const href = manifest.get(item.getAttribute('idref') ?? '');
-    if (!href) continue;
-    const path = (base + href).split('/').reduce<string[]>((parts, segment) => {
-      if (segment === '..') parts.pop(); else if (segment !== '.' && segment) parts.push(segment);
-      return parts;
-    }, []).join('/');
-    const html = entries.get(path);
-    if (html) chapters.push(htmlDocumentToText(html));
-  }
-  const result = chapters.filter(Boolean).join('\n\n');
-  if (!result.trim()) throw new Error('EPUB 沒有可讀取的章節正文。');
-  return result;
-}
-
-
-async function epubToBook(file: File): Promise<{ title: string; chapters: Array<{ title: string; text: string }> }> {
-  const entries = await readZipTextEntries(file);
-  const container = entries.get('META-INF/container.xml');
-  if (!container) throw new Error('EPUB 缺少 container.xml，檔案不是有效 EPUB。');
-  const containerDoc = new DOMParser().parseFromString(container, 'application/xml');
-  const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
-  if (!opfPath) throw new Error('EPUB 找不到書籍目錄。');
-  const opf = entries.get(opfPath);
-  if (!opf) throw new Error('EPUB 書籍目錄檔遺失。');
-  const opfDoc = new DOMParser().parseFromString(opf, 'application/xml');
-  const title = opfDoc.getElementsByTagNameNS('*', 'title')[0]?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
-  const base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
-  const manifest = new Map(Array.from(opfDoc.getElementsByTagNameNS('*', 'item')).map((item) => [item.getAttribute('id') ?? '', item.getAttribute('href') ?? '']));
-  const chapters: Array<{ title: string; text: string }> = [];
-  for (const item of Array.from(opfDoc.getElementsByTagNameNS('*', 'itemref'))) {
-    const href = manifest.get(item.getAttribute('idref') ?? '');
-    if (!href) continue;
-    const path = (base + decodeURIComponent(href.split('#')[0])).split('/').reduce<string[]>((parts, segment) => {
-      if (segment === '..') parts.pop(); else if (segment !== '.' && segment) parts.push(segment);
-      return parts;
-    }, []).join('/');
-    const html = entries.get(path);
-    if (!html) continue;
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const chapterTitle = (doc.querySelector('h1,h2,h3,title')?.textContent || '章節 ' + (chapters.length + 1)).trim();
-    const text = htmlDocumentToText(html);
-    if (text.trim()) chapters.push({ title: chapterTitle, text: normalizeImportedManuscript(text) });
-  }
-  if (!chapters.length) throw new Error('EPUB 沒有可讀取的章節正文。');
-  return { title, chapters };
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -263,7 +75,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <h4>💾 四、備份與匯出</h4>
             <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
             <ul>
-              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯出整本作品 TXT。</li>
             </ul>
             <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
             <h4>🌙 五、主題與跨裝置介面</h4>
@@ -456,92 +268,43 @@ export function App() {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    const extension = file.name.toLowerCase().split('.').pop();
-    if (!['txt', 'doc', 'docx', 'html', 'htm', 'epub'].includes(extension ?? '')) {
-      setMessage('支援 TXT、Word DOC／DOCX、HTML 與 EPUB。');
+    if (!file.name.toLowerCase().endsWith('.txt')) {
+      setMessage('目前僅支援 TXT 文字檔匯入。');
       input.value = '';
       return;
     }
     try {
+      const bytes = await file.arrayBuffer();
+      const view = new Uint8Array(bytes);
       let importedText = '';
-      let importedBook: { title: string; chapters: Array<{ title: string; text: string }> } | null = null;
-      if (extension === 'epub') {
-        importedBook = await epubToBook(file);
-      } else if (extension === 'doc' || extension === 'html' || extension === 'htm') {
-        const source = await file.text();
-        if (!/<(html|body|p|div|w:document)\b/i.test(source)) {
-          throw new Error('這不是可讀取的 Word HTML 文件。舊式二進位 DOC 請先用 Word 另存為 HTML 或 TXT。');
-        }
-        importedBook = htmlDocumentToBook(source, file.name.replace(/\.(doc|html?)$/i, ''));
-      } else if (extension === 'docx') {
-        importedText = await docxToText(file);
-        importedBook = { title: file.name.replace(/\.docx$/i, ''), chapters: [{ title: '第一章', text: normalizeImportedManuscript(importedText) }] };
-      } else {
-        const bytes = await file.arrayBuffer();
-        const view = new Uint8Array(bytes);
-        if (view[0] === 0xff && view[1] === 0xfe) importedText = new TextDecoder('utf-16le').decode(bytes);
-        else if (view[0] === 0xfe && view[1] === 0xff) importedText = new TextDecoder('utf-16be').decode(bytes);
-        else {
-          try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-          catch { importedText = new TextDecoder('big5').decode(bytes); }
-        }
-        importedText = normalizeImportedManuscript(importedText);
-        if (!importedText) throw new Error('檔案沒有可匯入的文字內容。');
-        if (!activeProject || !activeSection || !latestDocument.current) {
-          throw new Error('TXT 匯入前請先開啟要寫入的作品與章節。');
-        }
-        if (!window.confirm('匯入 TXT 會取代目前章節正文，確定繼續嗎？')) return;
-        const currentDocument = latestDocument.current;
-        const timestamp = now();
-        const updatedDocument: ManuscriptDocument = {
-          ...currentDocument, plainText: importedText, editorState: '',
-          wordCount: countWords(importedText), revision: currentDocument.revision + 1, updatedAt: timestamp,
-        };
-        await database.documents.put(updatedDocument);
-        replaceManuscriptText(importedText);
-        latestDocument.current = updatedDocument;
-        setDocument(updatedDocument);
-        await database.projects.update(activeProject.id, { updatedAt: timestamp });
-        setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
-        setSaveState('saved');
-        setMessage(file.name + ' 已匯入目前章節。');
-        return;
+      if (view[0] === 0xff && view[1] === 0xfe) importedText = new TextDecoder('utf-16le').decode(bytes);
+      else if (view[0] === 0xfe && view[1] === 0xff) importedText = new TextDecoder('utf-16be').decode(bytes);
+      else {
+        try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+        catch { importedText = new TextDecoder('big5').decode(bytes); }
       }
-
-      if (!importedBook) throw new Error('無法辨識文件內容。');
-      const chapters = importedBook.chapters.map((chapter) => ({
-        title: chapter.title.trim() || '未命名章節',
-        text: normalizeImportedManuscript(chapter.text),
-      })).filter((chapter) => chapter.text);
-      if (!chapters.length) throw new Error('檔案沒有可匯入的章節正文。');
-      if (!window.confirm('將以新作品匯入「' + importedBook.title + '」，並建立 ' + chapters.length + ' 個章節；不會覆蓋現有作品。確定繼續嗎？')) return;
-
+      importedText = normalizeImportedManuscript(importedText);
+      if (!importedText) throw new Error('TXT 檔案沒有可匯入的文字內容。');
+      if (!activeProject || !activeSection || !latestDocument.current) {
+        throw new Error('TXT 匯入前請先開啟要寫入的作品與章節。');
+      }
+      if (!window.confirm('匯入 TXT 會取代目前章節正文，確定繼續嗎？')) return;
+      const currentDocument = latestDocument.current;
       const timestamp = now();
-      const project: Project = {
-        id: id(), title: importedBook.title.trim() || file.name.replace(/\.[^.]+$/, ''),
-        author: '', synopsis: '', language: 'zh-Hant', status: 'draft',
-        createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1,
+      const updatedDocument: ManuscriptDocument = {
+        ...currentDocument, plainText: importedText, editorState: '',
+        wordCount: countWords(importedText), revision: currentDocument.revision + 1, updatedAt: timestamp,
       };
-      const sections: StorySection[] = chapters.map((chapter, index) => ({
-        id: id(), projectId: project.id, parentId: null, kind: 'chapter',
-        title: chapter.title, sortKey: String(index + 1).padStart(6, '0'),
-        createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1,
-      }));
-      const documents: ManuscriptDocument[] = sections.map((section, index) => ({
-        id: id(), sectionId: section.id, revision: 0, editorState: '',
-        plainText: chapters[index].text, wordCount: countWords(chapters[index].text),
-        createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1,
-      }));
-      await database.transaction('rw', [database.projects, database.sections, database.documents], async () => {
-        await database.projects.add(project);
-        await database.sections.bulkAdd(sections);
-        await database.documents.bulkAdd(documents);
-      });
-      await refreshProjects();
-      await openProject(project, sections[0].id);
-      setMessage(file.name + ' 已匯入完整作品，共 ' + chapters.length + ' 個章節。');
+      await database.documents.put(updatedDocument);
+      replaceManuscriptText(importedText);
+      latestDocument.current = updatedDocument;
+      setDocument(updatedDocument);
+      await database.projects.update(activeProject.id, { updatedAt: timestamp });
+      setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
+      setSaveState('saved');
+      setMessage(file.name + ' 已匯入目前章節。');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '文件讀取失敗，請確認檔案格式。');
+      setMessage(error instanceof Error ? error.message : 'TXT 讀取失敗，請確認檔案格式。');
     } finally {
       input.value = '';
     }
@@ -588,7 +351,7 @@ export function App() {
     } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
   }
 
-  async function exportCurrentBook(format: 'txt' | 'doc' | 'epub') {
+  async function exportCurrentBook() {
     if (!activeProject || !activeSection) return;
     try {
       await saveNow();
@@ -596,31 +359,10 @@ export function App() {
       const docs = await database.documents.where('sectionId').anyOf(chapters.map((item) => item.id)).toArray();
       const byId = new Map(docs.map((item) => [item.sectionId, item.plainText]));
       const safeName = activeProject.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
-      const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
-      if (format === 'txt') {
-        const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
-        downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
-      } else if (format === 'doc') {
-        const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(activeProject.title) + '</title></head><body><h1>' + esc(activeProject.title) + '</h1>' +
-          chapters.map((chapter) => '<h2>' + esc(chapter.title) + '</h2><p>' + (byId.get(chapter.id) ?? '').split(/\n{2,}/).map(esc).join('</p><p>') + '</p>').join('') +
-          '</body></html>';
-        downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }), safeName + '.doc');
-      } else {
-        const chapterFiles = chapters.map((chapter, index) => ({ name: 'text/chapter-' + (index + 1) + '.xhtml', title: chapter.title, body: byId.get(chapter.id) ?? '' }));
-        const manifest = chapterFiles.map((_, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
-        const spine = chapterFiles.map((_, index) => '<itemref idref="c' + index + '"/>').join('');
-        const nav = chapterFiles.map((file, index) => '<li><a href="chapter-' + (index + 1) + '.xhtml">' + esc(file.title) + '</a></li>').join('');
-        const files = [
-          { name: 'mimetype', content: 'application/epub+zip' },
-          { name: 'META-INF/container.xml', content: '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
-          { name: 'OEBPS/content.opf', content: '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="zh-Hant"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + activeProject.id + '</dc:identifier><dc:title>' + esc(activeProject.title) + '</dc:title><dc:language>zh-TW</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>' + manifest + '</manifest><spine>' + spine + '</spine></package>' },
-          { name: 'OEBPS/nav.xhtml', content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>目錄</title></head><body><nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><h1>' + esc(activeProject.title) + '</h1><ol>' + nav + '</ol></nav></body></html>' },
-          ...chapterFiles.map((file) => ({ name: 'OEBPS/' + file.name, content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant"><head><title>' + esc(file.title) + '</title></head><body><h1>' + esc(file.title) + '</h1>' + file.body.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br/>') + '</p>').join('') + '</body></html>' }))
-        ];
-        downloadBlob(createStoredZip(files), safeName + '.epub');
-      }
-      setMessage('本書匯出完成。');
-    } catch { setMessage('本書匯出失敗，請稍後再試。'); }
+      const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
+      downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
+      setMessage('本書 TXT 匯出完成。');
+    } catch { setMessage('本書 TXT 匯出失敗，請稍後再試。'); }
   }
 
   async function refreshTrash() {
@@ -1250,7 +992,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><label className="settings-import">匯入文件到目前章節<input type="file" accept=".txt,.doc,.docx,.html,.htm,.epub,text/plain,text/html,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/epub+zip" onChange={(event) => void handleDocumentImport(event)} /></label><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept=".json,application/json,text/json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><label className="settings-import">匯入 TXT 到目前章節<input type="file" accept=".txt,text/plain" onChange={(event) => void handleDocumentImport(event)} /></label><button onClick={() => void exportCurrentBook()}>匯出本書 TXT</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept=".json,application/json,text/json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
             </div>}
             {toolPanel === 'trash' && <div className="tool-content trash-content">
               <p>刪除的作品與章節會先移到這裡。還原後會回到原本作品；永久刪除後便無法復原。</p>
