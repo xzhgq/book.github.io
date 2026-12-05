@@ -233,6 +233,14 @@ export function App() {
   const [breakMinutes, setBreakMinutes] = useState(30);
   const [speechRate, setSpeechRate] = useState(1);
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
+  const [aiEndpoint, setAiEndpoint] = useState('https://openrouter.ai/api/v1/chat/completions');
+  const [aiApiKey, setAiApiKey] = useState('');
+  const [aiModel, setAiModel] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
+  const [aiInput, setAiInput] = useState('');
+  const [aiOutputLimit, setAiOutputLimit] = useState(2000);
+  const [aiOutput, setAiOutput] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestDraft = useRef(draft);
   const latestEditorState = useRef(draftEditorState);
@@ -553,6 +561,9 @@ export function App() {
       wordCount: 0, createdAt: now(), updatedAt: now(), schemaVersion: 1,
     };
     if (!found) await database.documents.add(manuscript);
+    const savedFont = JSON.parse(window.localStorage.getItem(`cloud-manuscript:${project.id}:font`) || 'null') as { fontFamily?: string; fontSize?: number } | null;
+    setFontFamily(savedFont?.fontFamily || 'inherit');
+    setFontSize(Number.isFinite(savedFont?.fontSize) ? Math.min(28, Math.max(14, Number(savedFont?.fontSize))) : 17);
     setActiveProject(project);
     setSections(liveSections.length ? liveSections : [selected]);
     setActiveSection(selected);
@@ -766,6 +777,15 @@ export function App() {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('font')) || 'null') as { fontFamily?: string; fontSize?: number } | null;
       if (saved) { setFontFamily(saved.fontFamily || 'inherit'); setFontSize(saved.fontSize || 17); }
     }
+    if (name === 'ai') {
+      const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('ai-config')) || 'null') as { endpoint?: string; apiKey?: string; model?: string; prompt?: string; outputLimit?: number } | null;
+      setAiEndpoint(saved?.endpoint || 'https://openrouter.ai/api/v1/chat/completions');
+      setAiApiKey(saved?.apiKey || '');
+      setAiModel(saved?.model || '');
+      setAiPrompt(saved?.prompt || '你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
+      setAiOutputLimit([1200, 2000, 3000, 4000, 5000].includes(Number(saved?.outputLimit)) ? Number(saved?.outputLimit) : 2000);
+      setAiInput(draft);
+    }
     setToolPanel(name);
   }
   function startSpeech() {
@@ -790,12 +810,63 @@ export function App() {
     latestDraft.current = next; latestEditorState.current = ''; setDraft(next); setDraftEditorState('');
     setEditorGeneration((value) => value + 1);
   }
+  function saveAiConfig() {
+    saveToolPreference('ai-config', { endpoint: aiEndpoint.trim(), apiKey: aiApiKey, model: aiModel.trim(), prompt: aiPrompt, outputLimit: aiOutputLimit });
+    setMessage('AI 助手設定已儲存於此瀏覽器。');
+  }
+  async function runAiAssistant() {
+    if (!aiEndpoint.trim() || !aiModel.trim() || !aiApiKey.trim()) {
+      setMessage('請先填寫 API 網址、API Key 與模型名稱。');
+      return;
+    }
+    if (!aiInput.trim()) { setMessage('請先輸入要交給 AI 處理的內容。'); return; }
+    saveToolPreference('ai-config', { endpoint: aiEndpoint.trim(), apiKey: aiApiKey, model: aiModel.trim(), prompt: aiPrompt, outputLimit: aiOutputLimit });
+    setAiBusy(true); setAiOutput('');
+    try {
+      const response = await fetch(aiEndpoint.trim(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aiApiKey.trim()}` },
+        body: JSON.stringify({ model: aiModel.trim(), messages: [{ role: 'system', content: aiPrompt }, { role: 'user', content: aiInput }], max_tokens: aiOutputLimit, stream: false }),
+      });
+      const payload = await response.json() as { error?: { message?: string } | string; choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }> };
+      if (!response.ok) {
+        const detail = typeof payload.error === 'string' ? payload.error : payload.error?.message;
+        throw new Error(detail || `API 回應錯誤（${response.status}）`);
+      }
+      const content = payload.choices?.[0]?.message?.content;
+      const result = Array.isArray(content) ? content.map((part) => part.text || '').join('') : content;
+      if (!result) throw new Error('API 沒有回傳可讀取的文字，請確認模型是否支援 OpenAI 相容格式。');
+      setAiOutput(result);
+    } catch (error) {
+      setAiOutput('請求失敗：' + (error instanceof Error ? error.message : '未知錯誤'));
+    } finally { setAiBusy(false); }
+  }
   function convertChinese(mode: 'simplified' | 'traditional') {
     const pairs: Record<string, string> = mode === 'simplified'
       ? { '後':'后','發':'发','現':'现','說':'说','這':'这','個':'个','們':'们','為':'为','與':'与','會':'会','學':'学','書':'书','寫':'写','體':'体','簡':'简','轉':'转','換':'换','詞':'词','語':'语','開':'开','關':'关','進':'进','還':'还','時':'时','間':'间','長':'长','點':'点','頭':'头','裡':'里','臺':'台','灣':'湾','國':'国','萬':'万','億':'亿','無':'无','對':'对','過':'过','從':'从','來':'来','東':'东','門':'门','問':'问','題':'题','實':'实','線':'线','網':'网','頁':'页','讀':'读','閱':'阅','聽':'听','見':'见','讓':'让','動':'动','靜':'静','記':'记','錄':'录','標':'标','準':'准','確':'确','選':'选','擇':'择','處':'处','輸':'输','儲':'储','檔':'档','刪':'删','復':'复','貼':'贴','編':'编','輯':'辑','創':'创','設':'设','係':'系','組':'组','織':'织','場':'场','節':'节','構':'构','圖':'图','畫':'画','順':'顺','結':'结','變':'变','沒':'没','錯':'错','應':'应','該':'该','當':'当','總':'总','數':'数','據':'据','邊':'边','樣':'样' }
       : { '后':'後','发':'發','现':'現','说':'說','这':'這','个':'個','们':'們','为':'為','与':'與','会':'會','学':'學','书':'書','写':'寫','体':'體','简':'簡','转':'轉','换':'換','词':'詞','语':'語','开':'開','关':'關','进':'進','还':'還','时':'時','间':'間','长':'長','点':'點','头':'頭','里':'裡','台':'臺','湾':'灣','国':'國','万':'萬','亿':'億','无':'無','对':'對','过':'過','从':'從','来':'來','东':'東','门':'門','问':'問','题':'題','实':'實','线':'線','网':'網','页':'頁','读':'讀','阅':'閱','听':'聽','见':'見','让':'讓','动':'動','静':'靜','记':'記','录':'錄','标':'標','准':'準','确':'確','选':'選','择':'擇','处':'處','输':'輸','储':'儲','档':'檔','删':'刪','复':'復','贴':'貼','编':'編','辑':'輯','创':'創','设':'設','系':'係','组':'組','织':'織','场':'場','节':'節','构':'構','图':'圖','画':'畫','顺':'順','结':'結','变':'變','没':'沒','错':'錯','应':'應','该':'該','当':'當','总':'總','数':'數','据':'據','边':'邊','样':'樣' };
-    replaceManuscriptText(Array.from(draft).map((char) => pairs[char] ?? char).join(''));
-    setMessage(mode === 'simplified' ? '已轉為簡體（常用字對照，請檢查專有名詞）。' : '已轉為繁體（常用字對照，請檢查專有名詞）。');
+    const convertText = (value: string) => Array.from(value).map((char) => pairs[char] ?? char).join('');
+    const convertedPlainText = convertText(draft);
+    // Transform only Lexical text-node values; keep paragraph, line-break and formatting nodes intact.
+    try {
+      const state = JSON.parse(draftEditorState || '{}') as Record<string, unknown>;
+      if (state && typeof state === 'object' && state.root) {
+        const transform = (node: unknown): unknown => {
+          if (Array.isArray(node)) return node.map(transform);
+          if (!node || typeof node !== 'object') return node;
+          const next: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+            next[key] = key === 'text' && typeof value === 'string' ? convertText(value) : transform(value);
+          }
+          return next;
+        };
+        const convertedState = JSON.stringify(transform(state));
+        latestDraft.current = convertedPlainText; latestEditorState.current = convertedState;
+        setDraft(convertedPlainText); setDraftEditorState(convertedState);
+        setEditorGeneration((value) => value + 1);
+      } else replaceManuscriptText(convertedPlainText);
+    } catch { replaceManuscriptText(convertedPlainText); }
+    setMessage(mode === 'simplified' ? '已轉為簡體，原有段落與換行均已保留。' : '已轉為繁體，原有段落與換行均已保留。');
   }
 
   if (activeProject && activeSection) {
@@ -838,7 +909,7 @@ export function App() {
           </aside>
           <section className="manuscript" aria-label="正文編輯區">
             <div className="manuscript-topline"><div className="manuscript-writing-meta"><span>{readingMode ? '閱讀模式' : '正在寫作'}</span><span className="manuscript-counts">字數 {wordCount.toLocaleString()} · 字元 {characterCount.toLocaleString()}</span></div><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '自動儲存中…' : saveState === 'error' ? '自動儲存失敗，請重試' : '已自動儲存'}</span></div>
-            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => setToolPanel('layout')}>排版</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
+            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => openTool('ai')}>AI 助手</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
             <input className="chapter-title-input" aria-label="章節標題" value={activeSection.title} onChange={async (event) => {
               const title = event.target.value;
               setActiveSection((section) => section ? { ...section, title } : section);
@@ -861,7 +932,7 @@ export function App() {
         </div>
         {toolPanel && <div className="tool-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setToolPanel(null); }}>
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
-            <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',layout:'文字排版',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
+            <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',ai:'AI 助手',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
                 <button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button>
@@ -896,9 +967,21 @@ export function App() {
             {toolPanel === 'convert' && <div className="tool-content"><p>轉換目前章節全文。轉換後可使用版本紀錄還原。</p><div className="tool-actions"><button onClick={() => { convertChinese('traditional'); setToolPanel(null); }}>轉為繁體</button><button onClick={() => { convertChinese('simplified'); setToolPanel(null); }}>轉為簡體</button></div><small>內建常用字對照，部分異體字、詞彙及專有名詞請自行校對。</small></div>}
             {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
             {toolPanel === 'vocabulary' && <div className="tool-content"><p>記錄作品專有名詞、人名、地名與自訂用語。</p><div className="tool-inline"><input value={vocabularyDraft} onChange={(event) => setVocabularyDraft(event.target.value)} placeholder="輸入詞彙" /><button onClick={() => { const next = [...vocabulary, vocabularyDraft.trim()].filter(Boolean); setVocabulary(next); saveToolPreference('vocabulary', next); setVocabularyDraft(''); }}>新增</button></div><ul className="vocabulary-list">{vocabulary.map((word, index) => <li key={index}><span>{word}</span><button onClick={() => { const next = vocabulary.filter((_, i) => i !== index); setVocabulary(next); saveToolPreference('vocabulary', next); }}>移除</button></li>)}</ul></div>}
-            {toolPanel === 'layout' && <div className="tool-content"><p>整理目前章節文字，不會改變故事內容。</p><button onClick={() => { replaceManuscriptText(draft.replace(/[\t ]+$/gm, '').replace(/\n{3,}/g, '\n\n')); setToolPanel(null); setMessage('已清理多餘空白行。'); }}>清理多餘空行</button><button onClick={() => { replaceManuscriptText(draft.split('\n').map((line) => line.trim()).join('\n')); setToolPanel(null); setMessage('已整理段落行首與行尾空白。'); }}>整理段落空白</button><button onClick={() => { replaceManuscriptText(draft.split('\n').map((line) => line.trim() ? '　　' + line.trim() : line).join('\n')); setToolPanel(null); setMessage('已為每段加上首行縮排。'); }}>套用首行縮排</button></div>}
+            {toolPanel === 'ai' && <div className="tool-content ai-assistant-content">
+              <p>可連接自訂 OpenAI 相容 API。API Key 只保存在目前瀏覽器，請勿在共用裝置保存。</p>
+              <label>API 網址</label><input value={aiEndpoint} onChange={(event) => setAiEndpoint(event.target.value)} placeholder="https://openrouter.ai/api/v1/chat/completions" />
+              <label>API Key</label><input type="password" autoComplete="off" value={aiApiKey} onChange={(event) => setAiApiKey(event.target.value)} placeholder="貼上你的 API Key" />
+              <label>模型名稱</label><input value={aiModel} onChange={(event) => setAiModel(event.target.value)} placeholder="填入供應商提供的模型 ID" />
+              <label>系統指令／提示框架</label><textarea rows={4} value={aiPrompt} onChange={(event) => setAiPrompt(event.target.value)} placeholder="設定 AI 的角色、語氣與處理規則…" />
+              <label>輸入內容／任務</label><textarea rows={8} value={aiInput} onChange={(event) => setAiInput(event.target.value)} placeholder="貼上要續寫、潤稿、分析或整理的內容…" />
+              <label>輸出上限：{aiOutputLimit.toLocaleString()} tokens</label><select value={aiOutputLimit} onChange={(event) => setAiOutputLimit(Number(event.target.value))}><option value={1200}>1,200</option><option value={2000}>2,000</option><option value={3000}>3,000</option><option value={4000}>4,000</option><option value={5000}>5,000</option></select>
+              <div className="tool-actions"><button onClick={saveAiConfig}>儲存設定</button><button disabled={aiBusy} onClick={() => void runAiAssistant()}>{aiBusy ? 'AI 生成中…' : '送出給 AI'}</button></div>
+              <label>AI 結果</label><textarea className="ai-result" rows={10} readOnly value={aiOutput} placeholder="AI 回覆會顯示在這裡，可自行複製後貼回正文。" />
+              {aiOutput && <div className="tool-actions"><button onClick={() => { void navigator.clipboard?.writeText(aiOutput); setMessage('AI 結果已複製。'); }}>複製結果</button><button onClick={() => { replaceManuscriptText(aiOutput); setToolPanel(null); setMessage('已將 AI 結果放入正文，請確認後儲存。'); }}>以結果取代正文</button></div>}
+              <small>輸出上限是 API token 參數，不等於保證字數；實際長度及免費額度由 API 供應商與模型決定。請使用支援 OpenAI Chat Completions 格式的服務。</small>
+            </div>}
             {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>今日新增字數（目前章節）</span><strong>{dailyProgress.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, dailyProgress / dailyGoal * 100) + '%'}} /></div></div><small>以首次開啟每日目標時的目前章節字數作為起點，統計此章節之後增加的字元；不跨章節累計。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
-            {toolPanel === 'font' && <div className="tool-content"><div className="font-format-group"><strong>文字格式</strong><div className="font-format-tools"><button type="button" className="font-format-button" aria-label="套用粗體" title="粗體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('bold')}><strong>B</strong></button><button type="button" className="font-format-button" aria-label="套用斜體" title="斜體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('italic')}><em>I</em></button><button type="button" className="font-format-button" aria-label="套用底線" title="底線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('underline')}><u>U</u></button><button type="button" className="font-format-button" aria-label="套用刪除線" title="刪除線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('strikethrough')}><s>S</s></button></div></div><label>字型</label><select value={fontFamily} onChange={(event) => setFontFamily(event.target.value)}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
+            {toolPanel === 'font' && <div className="tool-content"><div className="font-format-group"><strong>文字格式</strong><div className="font-format-tools"><button type="button" className="font-format-button" aria-label="套用粗體" title="粗體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('bold')}><strong>B</strong></button><button type="button" className="font-format-button" aria-label="套用斜體" title="斜體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('italic')}><em>I</em></button><button type="button" className="font-format-button" aria-label="套用底線" title="底線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('underline')}><u>U</u></button><button type="button" className="font-format-button" aria-label="套用刪除線" title="刪除線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('strikethrough')}><s>S</s></button></div></div><label>字型</label><select value={fontFamily} onChange={(event) => { const next = event.target.value; setFontFamily(next); saveToolPreference('font', {fontFamily:next,fontSize}); }}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => { const next = Number(event.target.value); setFontSize(next); saveToolPreference('font', {fontFamily,fontSize:next}); }} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
           </section></div>}
         {snapshotOpen && <div className="snapshot-overlay">
           <section className="snapshot-panel" role="dialog" aria-modal="true" aria-labelledby="snapshot-heading">
