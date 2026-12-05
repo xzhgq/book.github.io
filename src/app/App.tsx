@@ -51,6 +51,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 
 function AboutDialog({ onClose }: { onClose: () => void }) {
+  const [activeTab, setActiveTab] = useState<'about' | 'updates'>('about');
   return (
     <div className="about-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
@@ -62,7 +63,11 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </div>
           <button className="quiet-button about-close" aria-label="關閉關於我" onClick={onClose}>×</button>
         </header>
-        <div className="about-body">
+        <nav className="about-tabs" aria-label="關於資訊">
+          <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
+          <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
+        </nav>
+        {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
             <h3>🌌 關於雲朵手稿</h3>
             <p>雲朵手稿是一款專為小說作者打造的輕量化網頁寫作工具。</p>
@@ -145,6 +150,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p>願每一個開始的故事，都有機會走到最後一章。</p>
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
           </section>
+
+        </div> : <div className="about-body">
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.3</span></div>
             <p className="about-update-date">2026 年 12 月 5 日｜v2.1.3</p>
@@ -165,7 +172,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>資料保存：</strong>以瀏覽器本機資料庫保存作品，並提供備份匯出與還原，降低資料遺失風險。</li>
             </ul>
           </section>
-        </div>
+        </div>}
         <footer className="about-footer">
           <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
