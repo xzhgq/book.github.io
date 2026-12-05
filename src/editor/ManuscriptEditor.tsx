@@ -51,9 +51,10 @@ function PlainTextPastePlugin() {
       event.preventDefault();
       event.stopPropagation();
 
-      const normalized = plainText.replace(/\r\n?/g, '\n');
-      // Blank lines separate paragraphs; single newlines remain line breaks.
-      const blocks = normalized.split(/\n[ \t]*\n+/);
+      const normalized = plainText.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '');
+      // Any whitespace-only line, including full-width spaces, separates paragraphs.
+      // Consecutive blank lines collapse into one paragraph boundary.
+      const blocks = normalized.split(/\n(?:[^\S\n]*\n)+/u).filter((block) => block.length > 0);
       const paragraphs = blocks.map((block) => {
         const paragraph = $createParagraphNode();
         block.split('\n').forEach((line, index) => {
