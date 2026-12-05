@@ -90,57 +90,38 @@ export function authorizeGoogleDrive(clientId: string): Promise<string> {
 }
 
 export async function backupLibraryToGoogleDrive(token: string, json: string): Promise<string | null> {
-  const storageKey = 'cloud-manuscript-drive';
-  let folderId: string | null = null;
-  let backupId = localStorage.getItem(`${storageKey}-backup`);
-
-  {
-    const query = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const found = await driveRequest<{ files: DriveFile[] }>(
-      `https://www.googleapis.com/drive/v3/files?q=${query}&spaces=drive&pageSize=10&fields=files(id,name)`, token,
-    );
-    folderId = found.files?.[0]?.id || null;
-    if (!folderId) {
-      const folder = await driveRequest<DriveFile>('https://www.googleapis.com/drive/v3/files?fields=id', token, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }),
-      });
-      folderId = folder.id;
-    }
-    if (folderId) localStorage.setItem(`${storageKey}-folder`, folderId);
+  const folderQuery = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const folders = await driveRequest<{ files: DriveFile[] }>(
+    `https://www.googleapis.com/drive/v3/files?q=${folderQuery}&spaces=drive&pageSize=10&fields=files(id,name)`, token,
+  );
+  let folderId = folders.files?.[0]?.id || null;
+  if (!folderId) {
+    const folder = await driveRequest<DriveFile>('https://www.googleapis.com/drive/v3/files?fields=id', token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }),
+    });
+    folderId = folder.id;
   }
 
+  const backupQuery = encodeURIComponent(`name='${BACKUP_NAME}' and '${folderId}' in parents and trashed=false`);
+  const backups = await driveRequest<{ files: DriveFile[] }>(
+    `https://www.googleapis.com/drive/v3/files?q=${backupQuery}&spaces=drive&pageSize=10&fields=files(id,name)`, token,
+  );
+  let backupId = backups.files?.[0]?.id || null;
   if (!backupId) {
     const file = await driveRequest<DriveFile>('https://www.googleapis.com/drive/v3/files?fields=id', token, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: BACKUP_NAME, mimeType: 'application/json', parents: folderId ? [folderId] : [] }),
+      body: JSON.stringify({ name: BACKUP_NAME, mimeType: 'application/json', parents: [folderId] }),
     });
     backupId = file.id;
   }
 
-  try {
-    await driveRequest<DriveFile>(`https://www.googleapis.com/upload/drive/v3/files/${backupId}?uploadType=media`, token, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-      body: json,
-    });
-  } catch (error) {
-    if ((error as Error & { status?: number }).status !== 404) throw error;
-    localStorage.removeItem(`${storageKey}-backup`);
-    const file = await driveRequest<DriveFile>('https://www.googleapis.com/drive/v3/files?fields=id', token, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: BACKUP_NAME, mimeType: 'application/json', parents: folderId ? [folderId] : [] }),
-    });
-    backupId = file.id;
-    await driveRequest<DriveFile>(`https://www.googleapis.com/upload/drive/v3/files/${backupId}?uploadType=media`, token, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-      body: json,
-    });
-  }
-  localStorage.setItem(`${storageKey}-backup`, backupId);
-  return `https://drive.google.com/drive/u/0/folders/${folderId || ''}`;
+  await driveRequest<DriveFile>(`https://www.googleapis.com/upload/drive/v3/files/${backupId}?uploadType=media`, token, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+    body: json,
+  });
+  return `https://drive.google.com/drive/u/0/folders/${folderId}`;
 }
