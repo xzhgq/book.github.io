@@ -45,11 +45,11 @@ function createStoredZip(files: Array<{ name: string; content: string }>): Blob 
 }
 
 function normalizeImportedManuscript(value: string): string {
-  return value.replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n')
-    .replace(/[\\u2028\\u2029]/g, '\\n')
-    .split(/\\n[\\t \\u00A0\\u3000\\u200B\\uFEFF]*\\n+/)
-    .map((paragraph) => paragraph.replace(/\\n/g, ' ').replace(/[\\t \\u00A0\\u3000]+/g, ' ').trim())
-    .filter(Boolean).join('\\n');
+  return value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029]/g, '\n')
+    .split(/\n[\t \u00A0\u3000\u200B\uFEFF]*\n+/)
+    .map((paragraph) => paragraph.replace(/\n/g, ' ').replace(/[\t \u00A0\u3000]+/g, ' ').trim())
+    .filter(Boolean).join('\n');
 }
 
 function htmlDocumentToText(source: string): string {
@@ -57,7 +57,7 @@ function htmlDocumentToText(source: string): string {
   parsed.querySelectorAll('script,style,head,nav,footer').forEach((node) => node.remove());
   const blocks = Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,div'))
     .filter((node) => !Array.from(node.children).some((child) => child.matches('p,h1,h2,h3,h4,li,blockquote,pre,div')));
-  const text = blocks.map((node) => (node.textContent ?? '').trim()).filter(Boolean).join('\\n');
+  const text = blocks.map((node) => (node.textContent ?? '').trim()).filter(Boolean).join('\n');
   return text || (parsed.body.textContent ?? '');
 }
 
@@ -110,13 +110,13 @@ async function docxToText(file: File): Promise<string> {
     const parts: string[] = [];
     for (const node of Array.from(paragraph.getElementsByTagNameNS('*', '*'))) {
       if (node.localName === 't') parts.push(node.textContent ?? '');
-      else if (node.localName === 'tab') parts.push('\\t');
-      else if (node.localName === 'br' || node.localName === 'cr') parts.push('\\n');
+      else if (node.localName === 'tab') parts.push('\t');
+      else if (node.localName === 'br' || node.localName === 'cr') parts.push('\n');
     }
     return parts.join('');
   }).filter((paragraph) => paragraph.trim());
   if (!paragraphs.length) throw new Error('DOCX 沒有可讀取的正文。');
-  return paragraphs.join('\\n\\n');
+  return paragraphs.join('\n\n');
 }
 
 async function epubToText(file: File): Promise<string> {
@@ -142,7 +142,7 @@ async function epubToText(file: File): Promise<string> {
     const html = entries.get(path);
     if (html) chapters.push(htmlDocumentToText(html));
   }
-  const result = chapters.filter(Boolean).join('\\n\\n');
+  const result = chapters.filter(Boolean).join('\n\n');
   if (!result.trim()) throw new Error('EPUB 沒有可讀取的章節正文。');
   return result;
 }
@@ -416,7 +416,8 @@ export function App() {
     }
     try {
       let importedText = '';
-      if (extension === 'epub') importedText = await epubToText(file);\n      else if (extension === 'docx') importedText = await docxToText(file);
+      if (extension === 'epub') importedText = await epubToText(file);
+      else if (extension === 'docx') importedText = await docxToText(file);
       else if (extension === 'doc' || extension === 'html' || extension === 'htm') {
         const source = await file.text();
         if (!/<(html|body|p|div|w:document)\\b/i.test(source)) {
