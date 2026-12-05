@@ -363,3 +363,66 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .manuscript-status::before{content:"";position:absolute;top:0;left:calc(-1 * clamp(16px,2.2vw,30px));right:calc(-1 * clamp(16px,2.2vw,30px));border-top:1px solid var(--line)}
 @media(min-width:721px){.manuscript-status::before{left:calc(-1 * clamp(22px,3vw,48px));right:calc(-1 * clamp(22px,3vw,48px))}}
 @media(max-width:720px){.manuscript-topline{align-items:flex-start}.manuscript-writing-meta{gap:7px}.manuscript-counts{font-size:10px}.manuscript-status::before{left:calc(-1 * max(14px,env(safe-area-inset-left)));right:calc(-1 * max(14px,env(safe-area-inset-right)))}}
+
+
+/* Warm paper daylight and softer, readable evening palette. */
+:root[data-theme="light"]{
+ color-scheme:light;
+ --ink:#393629;
+ --muted:#827a63;
+ --paper:#f7f0d8;
+ --surface:#fff9e9;
+ --line:#e8dfc4;
+ --accent:#927b4d;
+ --accent-strong:#74613c;
+ color:var(--ink);
+ background:var(--paper);
+}
+:root[data-theme="light"] .app-header{background:rgba(255,249,233,.82)}
+:root[data-theme="light"] .chapter-rail{background:#f0e8ce}
+:root[data-theme="light"] .chapter-link.active{background:#e7dfc2;color:#665633}
+:root[data-theme="light"] .editor-toolbar button:active,
+:root[data-theme="light"] .font-format-button:active{background:#eee4c7}
+
+:root[data-theme="dark"]{
+ color-scheme:dark;
+ --ink:#eeeadd;
+ --muted:#b8b7a9;
+ --paper:#30342f;
+ --surface:#3b4039;
+ --line:#555b50;
+ --accent:#b1bd9d;
+ --accent-strong:#91a27e;
+ color:var(--ink);
+ background:var(--paper);
+}
+:root[data-theme="dark"] .app-header{background:var(--surface)}
+:root[data-theme="dark"] .chapter-rail{background:#353a34}
+:root[data-theme="dark"] .chapter-link{color:var(--ink)}
+:root[data-theme="dark"] .chapter-link.active{background:#485344;color:#f0f0df;border-color:#68745d}
+:root[data-theme="dark"] .chapter-title-input,
+:root[data-theme="dark"] .lexical-content{color:var(--ink)}
+:root[data-theme="dark"] .editor-placeholder,
+:root[data-theme="dark"] .manuscript-input::placeholder{color:#a6aa9b}
+:root[data-theme="dark"] .focus-mode .writing-header{background:rgba(59,64,57,.96)}
+:root[data-theme="dark"] .focus-toolbar{border-color:var(--line);background:rgba(59,64,57,.97);box-shadow:0 8px 30px rgba(15,18,14,.22)}
+:root[data-theme="dark"] .focus-toolbar-title{color:var(--ink)}
+:root[data-theme="dark"] .focus-tool{color:#d3ddc4}
+:root[data-theme="dark"] .focus-tool.primary{background:#718462;color:#fff}
+:root[data-theme="dark"] .snapshot-overlay{background:rgba(15,18,14,.55)}
+:root[data-theme="dark"] .editor-toolbar button,
+:root[data-theme="dark"] .gear-button,
+:root[data-theme="dark"] .writing-tool-row button{background:var(--surface);color:#d3ddc4;border-color:var(--line)}
+:root[data-theme="dark"] .writing-tool-row button.selected{background:#718462;color:#fff}
+:root[data-theme="dark"] .settings-grid button,
+:root[data-theme="dark"] .tool-content>button,
+:root[data-theme="dark"] .tool-actions button,
+:root[data-theme="dark"] .tool-inline button{background:#454b42;color:#e2e6d7;border-color:var(--line)}
+:root[data-theme="dark"] .tool-content textarea,
+:root[data-theme="dark"] .tool-content select,
+:root[data-theme="dark"] .tool-content input:not([type=range]){background:#343a33;color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .settings-grid label.settings-import{background:#454b42;color:#e2e6d7;border-color:var(--line)}
+:root[data-theme="dark"] .works-menu-about{color:#d3ddc4}
+:root[data-theme="dark"] .save-indicator.saved,
+:root[data-theme="dark"] .focus-save.saved{color:#b8d5ad}
+:root[data-theme="dark"] .about-tabs button.active{color:var(--ink)}
