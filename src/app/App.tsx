@@ -295,7 +295,7 @@ export function App() {
       return;
     }
     setGoogleBackupBusy(true);
-    const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '';
+    const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID?.trim() || '1044819656563-q7a0ngejsvo42hkbhm7dpurlockgj81b.apps.googleusercontent.com';
     if (!clientId.trim()) {
       setGoogleBackupStatus('尚未設定 Google OAuth Client ID；完成 Google Cloud 與 Cloudflare Pages 設定後即可使用。');
       setGoogleBackupBusy(false);
