@@ -52,12 +52,12 @@ function PlainTextPastePlugin() {
       if (plainText === undefined || plainText.length === 0) return false;
       event.preventDefault();
 
-      const normalized = plainText.replace(/\\r\\n?/g, '\\n');
+      const normalized = plainText.replace(/\r\n?/g, '\n');
       // A blank line starts a new paragraph; a single newline remains a line break.
-      const blocks = normalized.split(/\\n[ \\t]*\\n+/);
+      const blocks = normalized.split(/\n[ \t]*\n+/);
       const paragraphs = blocks.map((block) => {
         const paragraph = $createParagraphNode();
-        block.split('\\n').forEach((line, index) => {
+        block.split('\n').forEach((line, index) => {
           if (index > 0) paragraph.append($createLineBreakNode());
           if (line.length > 0) paragraph.append($createTextNode(line));
         });
