@@ -27,7 +27,7 @@ let googleIdentityPromise: Promise<void> | null = null;
 function loadGoogleIdentity(): Promise<void> {
   if (window.google?.accounts.oauth2) return Promise.resolve();
   if (googleIdentityPromise) return googleIdentityPromise;
-  googleIdentityPromise = new Promise((resolve, reject) => {
+  const pending: Promise<void> = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script');
     script.id = SCRIPT_ID;
     script.src = 'https://accounts.google.com/gsi/client';
@@ -44,7 +44,8 @@ function loadGoogleIdentity(): Promise<void> {
     document.getElementById(SCRIPT_ID)?.remove();
     throw error;
   });
-  return googleIdentityPromise;
+  googleIdentityPromise = pending;
+  return pending;
 }
 
 export function preloadGoogleIdentity(): Promise<void> { return loadGoogleIdentity(); }
