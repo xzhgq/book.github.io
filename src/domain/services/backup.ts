@@ -79,15 +79,12 @@ export async function exportProjectBackup(projectId: string): Promise<string> {
   return JSON.stringify(bundle, null, 2);
 }
 
-export async function importProjectBackup(source: string): Promise<Project> {
-  const backup = parseProjectBackup(source);
+function prepareProjectBackup(backup: ProjectBackup) {
   const projectId = crypto.randomUUID();
   const sectionIds = new Map(backup.sections.map((item) => [item.id, crypto.randomUUID()]));
   const documentIds = new Map(backup.documents.map((item) => [item.id, crypto.randomUUID()]));
   const entityIds = new Map(backup.storyEntities.map((item) => [item.id, crypto.randomUUID()]));
 
-  // Only database IDs and their references change to avoid collisions. All
-  // content, editor JSON, timestamps, ordering and deletedAt state are retained.
   const project: Project = { ...backup.project, id: projectId };
   const sections: StorySection[] = backup.sections.map((item) => ({
     ...item, id: sectionIds.get(item.id)!, projectId,
@@ -106,30 +103,48 @@ export async function importProjectBackup(source: string): Promise<Project> {
   const snapshots: Snapshot[] = backup.snapshots.map((item) => ({
     ...item, id: crypto.randomUUID(), documentId: documentIds.get(item.documentId)!,
   }));
+  const preferences = Object.entries(backup.localPreferences ?? {}).map(([key, value]) => ({
+    key: `cloud-manuscript:${projectId}:${key}`, value,
+  }));
+  return { project, sections, documents, storyEntities, storyRelations, snapshots, preferences };
+}
 
-  const preferenceKeys = Object.keys(backup.localPreferences ?? {}).map((key) => `cloud-manuscript:${projectId}:${key}`);
-  const previousPreferences = new Map(preferenceKeys.map((key) => [key, window.localStorage.getItem(key)]));
+export async function importProjectBackups(sources: string[]): Promise<Project[]> {
+  if (sources.length === 0) throw new Error('備份檔內沒有可還原的作品。');
+  // Validate every entry before writing anything.
+  const backups = sources.map(parseProjectBackup);
+  const prepared = backups.map(prepareProjectBackup);
+  const preferenceKeys: string[] = [];
+
   try {
-    for (const [key, value] of Object.entries(backup.localPreferences ?? {})) {
-      window.localStorage.setItem(`cloud-manuscript:${projectId}:${key}`, value);
+    // Stage preferences first; if storage is unavailable, do not import database rows.
+    for (const item of prepared) {
+      for (const preference of item.preferences) {
+        window.localStorage.setItem(preference.key, preference.value);
+        preferenceKeys.push(preference.key);
+      }
     }
     await database.transaction('rw',
       [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots],
       async () => {
-        await database.projects.add(project);
-        if (sections.length) await database.sections.bulkAdd(sections);
-        if (documents.length) await database.documents.bulkAdd(documents);
-        if (storyEntities.length) await database.storyEntities.bulkAdd(storyEntities);
-        if (storyRelations.length) await database.storyRelations.bulkAdd(storyRelations);
-        if (snapshots.length) await database.snapshots.bulkAdd(snapshots);
+        for (const item of prepared) {
+          await database.projects.add(item.project);
+          if (item.sections.length) await database.sections.bulkAdd(item.sections);
+          if (item.documents.length) await database.documents.bulkAdd(item.documents);
+          if (item.storyEntities.length) await database.storyEntities.bulkAdd(item.storyEntities);
+          if (item.storyRelations.length) await database.storyRelations.bulkAdd(item.storyRelations);
+          if (item.snapshots.length) await database.snapshots.bulkAdd(item.snapshots);
+        }
       },
     );
   } catch (error) {
-    for (const [key, previous] of previousPreferences) {
-      if (previous === null) window.localStorage.removeItem(key);
-      else window.localStorage.setItem(key, previous);
-    }
+    for (const key of preferenceKeys) window.localStorage.removeItem(key);
     throw error;
   }
+  return prepared.map((item) => item.project);
+}
+
+export async function importProjectBackup(source: string): Promise<Project> {
+  const [project] = await importProjectBackups([source]);
   return project;
 }
