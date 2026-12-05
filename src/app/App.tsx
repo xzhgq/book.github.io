@@ -64,7 +64,6 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <button className="quiet-button about-close" aria-label="關閉關於我" onClick={onClose}>×</button>
         </header>
         <div className="about-body">
-          <>
           <section className="about-section">
             <h3>🌌 關於雲朵手稿</h3>
             <p>雲朵手稿是一款專為小說作者打造的輕量化網頁寫作工具。</p>
@@ -123,7 +122,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p>雲朵手稿希望讓作者安心創作，也希望每一份用心寫下的內容都能得到妥善保存。</p>
           </section>
           <section className="about-section">
-            <h3>📜 八、使用條款與隱私說明</h3>
+            <h3>📜 七、使用條款與隱私說明</h3>
             <p><strong>免費使用與帳號：</strong>雲朵手稿目前提供免費網頁寫作功能，不要求註冊帳號。使用者應自行保管作品備份，並確保上傳或匯入的內容具有合法使用權。</p>
             <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。</p>
             <p><strong>Google Drive 備份：</strong>只有在你主動選擇 Google 雲端備份並完成 Google 授權後，程式才會依授權範圍將備份檔案寫入你自己的 Google Drive。Google 帳號登入及授權由 Google 處理；雲朵手稿不會要求或取得你的 Google 密碼。你可以在程式內解除連動，亦可到 Google 帳戶的第三方連結管理頁面撤銷授權。解除授權不會自動刪除 Drive 中既有的備份檔案。</p>
@@ -133,7 +132,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
           </section>
           <section className="about-section">
-            <h3>🗺️ 七、聯絡與交流</h3>
+            <h3>🗺️ 八、聯絡與交流</h3>
             <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎加入社群與我們交流。</p>
             <p><strong>Discord 社群：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://discord.gg/FT8tXwNtxR</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></p>
