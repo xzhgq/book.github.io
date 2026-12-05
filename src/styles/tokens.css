@@ -426,3 +426,13 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 :root[data-theme="dark"] .save-indicator.saved,
 :root[data-theme="dark"] .focus-save.saved{color:#b8d5ad}
 :root[data-theme="dark"] .about-tabs button.active{color:var(--ink)}
+
+
+.works-menu-rename{
+ flex:0 0 auto;min-height:34px;padding:0 9px;border:1px solid var(--line);
+ border-radius:9px;background:var(--surface);color:var(--accent-strong);
+ font-size:11px;white-space:nowrap;
+}
+.works-menu-entry{display:flex;align-items:center;gap:6px;min-width:0}
+.works-menu-entry .works-menu-item{flex:1;min-width:0}
+@media(max-width:560px){.works-menu-rename{padding:0 7px;font-size:10px}}
