@@ -158,6 +158,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <ul>
               <li><strong>作品管理：</strong>修正作品書名修改功能，可從「我的作品」選單直接重新命名，更新後會立即同步顯示並自動儲存。</li>
               <li><strong>主題配色：</strong>日間主題調整為柔和奶黃色；夜間主題改為較明亮的暖灰綠色，降低背景過暗造成的閱讀負擔。</li>
+              <li><strong>電腦版章節選單：</strong>左側章節欄預設收起，點擊寫作頁的「章節」按鈕即可從左側展開；可按關閉或點擊遮罩收起，讓正文保有更寬敞的編輯空間，手機版維持原有章節列操作。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -203,6 +204,7 @@ export function App() {
   const [newProjectTitle, setNewProjectTitle] = useState('');
   const [ready, setReady] = useState(false);
   const [worksMenuOpen, setWorksMenuOpen] = useState(false);
+  const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
@@ -706,13 +708,15 @@ export function App() {
 
   if (activeProject && activeSection) {
     return (
-      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}`}>
+      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
+          <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
           <button className="quiet-button writing-home-button" onClick={() => { void saveNow().finally(() => { writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); setWorksMenuOpen(false); setFocusMode(false); setShowFocusChapters(false); setToolPanel(null); setSnapshotOpen(false); }); }}>回首頁</button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
           <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></div>
         </header>
+        {chaptersMenuOpen && <button type="button" className="chapter-menu-backdrop" aria-label="關閉章節選單" onClick={() => setChaptersMenuOpen(false)} />}
         {worksMenuOpen && <div className="works-menu-layer">
           <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
           <aside className="works-menu-drawer" aria-label="作品選單">
@@ -731,9 +735,9 @@ export function App() {
         {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
         <div className="writing-layout">
           <aside className="chapter-rail" aria-label="章節列表">
-            <div className="rail-heading"><span>章節</span><span>{sections.length}</span></div>
+            <div className="rail-heading"><span>章節</span><span>{sections.length}</span><button type="button" className="chapter-menu-close" aria-label="關閉章節選單" onClick={() => setChaptersMenuOpen(false)}>×</button></div>
             <nav>{sections.map((section, index) => (
-              <div className="chapter-row" key={section.id}><button className={section.id === activeSection.id ? 'chapter-link active' : 'chapter-link'} onClick={() => void openSection(section)}><small>{String(index + 1).padStart(2, '0')}</small><span>{section.title}</span></button><button className="delete-inline" aria-label="刪除章節" onClick={() => void deleteSection(section)}>×</button></div>
+              <div className="chapter-row" key={section.id}><button className={section.id === activeSection.id ? 'chapter-link active' : 'chapter-link'} onClick={() => { setChaptersMenuOpen(false); void openSection(section); }}><small>{String(index + 1).padStart(2, '0')}</small><span>{section.title}</span></button><button className="delete-inline" aria-label="刪除章節" onClick={() => void deleteSection(section)}>×</button></div>
             ))}</nav>
             <form className="add-chapter" onSubmit={(event) => { event.preventDefault(); void addChapter(); }}>
               <input aria-label="新章節名稱" value={chapterTitle} onChange={(event) => setChapterTitle(event.target.value)} placeholder="新章節名稱" />
