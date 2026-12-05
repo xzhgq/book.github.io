@@ -311,8 +311,23 @@ export function App() {
       importedText = importedText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
       if (!importedText.trim()) throw new Error('TXT 檔案沒有可匯入的文字。');
       replaceManuscriptText(importedText);
-      await saveNow();
-      setMessage('TXT 已匯入目前章節，請確認內容後再繼續編輯。');
+      const currentDocument = latestDocument.current;
+      if (!currentDocument) throw new Error('找不到目前章節的文件，未寫入匯入內容。');
+      const timestamp = now();
+      const updatedDocument: ManuscriptDocument = {
+        ...currentDocument, plainText: importedText, editorState: '',
+        wordCount: countWords(importedText), revision: currentDocument.revision + 1,
+        updatedAt: timestamp,
+      };
+      await database.documents.put(updatedDocument);
+      latestDocument.current = updatedDocument;
+      setDocument(updatedDocument);
+      if (activeProject) {
+        await database.projects.update(activeProject.id, { updatedAt: timestamp });
+        setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
+      }
+      setSaveState('saved');
+      setMessage('TXT 已讀取並寫入目前章節，請確認匯入內容。');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'TXT 讀取失敗，請確認檔案編碼及內容。'); }
     finally { input.value = ''; }
   }
