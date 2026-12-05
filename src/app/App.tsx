@@ -508,6 +508,7 @@ export function App() {
         return;
       }
 
+      if (!importedBook) throw new Error('無法辨識文件內容。');
       const chapters = importedBook.chapters.map((chapter) => ({
         title: chapter.title.trim() || '未命名章節',
         text: normalizeImportedManuscript(chapter.text),
@@ -568,8 +569,11 @@ export function App() {
       const imported = await importProjectBackups(sources);
       await refreshProjects();
       setLibraryNotice('已還原備份：' + imported.length + ' 部作品（以新作品匯入，不覆蓋現有資料）。');
+      setMessage('JSON 備份已還原：' + imported.length + ' 部作品。');
     } catch (error) {
-      setLibraryNotice(error instanceof Error ? error.message : '匯入失敗，請確認備份檔。');
+      const reason = error instanceof Error ? error.message : '匯入失敗，請確認備份檔。';
+      setLibraryNotice(reason);
+      setMessage(reason);
     } finally {
       input.value = '';
     }
@@ -1239,6 +1243,7 @@ export function App() {
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
             <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',ai:'AI 助手',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
+              {(message || libraryNotice) && <p className="library-notice" role="status">{message || libraryNotice}</p>}
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
                 <button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button>
                 <button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button>
