@@ -38,10 +38,12 @@ export function parseProjectBackup(source: string): ProjectBackup {
   const entityIds = new Set(value.storyEntities.filter(isRecord).map((item) => item.id).filter((id): id is string => typeof id === 'string'));
   if (sectionIds.size !== value.sections.length || documentIds.size !== value.documents.length ||
       entityIds.size !== value.storyEntities.length ||
-      value.sections.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== projectId) ||
+      value.sections.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== projectId ||
+        (item.parentId !== null && (typeof item.parentId !== 'string' || !sectionIds.has(item.parentId)))) ||
       value.documents.some((item) => !isRecord(item) || typeof item.id !== 'string' || typeof item.sectionId !== 'string' || !sectionIds.has(item.sectionId)) ||
       value.storyEntities.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== projectId) ||
-      value.storyRelations.some((item) => !isRecord(item) || typeof item.fromId !== 'string' || typeof item.toId !== 'string' || !entityIds.has(item.fromId) || !entityIds.has(item.toId)) ||
+      value.storyRelations.some((item) => !isRecord(item) || item.projectId !== projectId ||
+        typeof item.fromId !== 'string' || typeof item.toId !== 'string' || !entityIds.has(item.fromId) || !entityIds.has(item.toId)) ||
       value.snapshots.some((item) => !isRecord(item) || typeof item.documentId !== 'string' || !documentIds.has(item.documentId))) {
     throw new Error('備份檔的章節、正文或關聯資料不完整，為避免遺失內容，已停止還原。');
   }
@@ -105,19 +107,29 @@ export async function importProjectBackup(source: string): Promise<Project> {
     ...item, id: crypto.randomUUID(), documentId: documentIds.get(item.documentId)!,
   }));
 
-  await database.transaction('rw',
-    [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots],
-    async () => {
-      await database.projects.add(project);
-      if (sections.length) await database.sections.bulkAdd(sections);
-      if (documents.length) await database.documents.bulkAdd(documents);
-      if (storyEntities.length) await database.storyEntities.bulkAdd(storyEntities);
-      if (storyRelations.length) await database.storyRelations.bulkAdd(storyRelations);
-      if (snapshots.length) await database.snapshots.bulkAdd(snapshots);
-    },
-  );
-  for (const [key, value] of Object.entries(backup.localPreferences ?? {})) {
-    window.localStorage.setItem(`cloud-manuscript:${projectId}:${key}`, value);
+  const preferenceKeys = Object.keys(backup.localPreferences ?? {}).map((key) => `cloud-manuscript:${projectId}:${key}`);
+  const previousPreferences = new Map(preferenceKeys.map((key) => [key, window.localStorage.getItem(key)]));
+  try {
+    for (const [key, value] of Object.entries(backup.localPreferences ?? {})) {
+      window.localStorage.setItem(`cloud-manuscript:${projectId}:${key}`, value);
+    }
+    await database.transaction('rw',
+      [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots],
+      async () => {
+        await database.projects.add(project);
+        if (sections.length) await database.sections.bulkAdd(sections);
+        if (documents.length) await database.documents.bulkAdd(documents);
+        if (storyEntities.length) await database.storyEntities.bulkAdd(storyEntities);
+        if (storyRelations.length) await database.storyRelations.bulkAdd(storyRelations);
+        if (snapshots.length) await database.snapshots.bulkAdd(snapshots);
+      },
+    );
+  } catch (error) {
+    for (const [key, previous] of previousPreferences) {
+      if (previous === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, previous);
+    }
+    throw error;
   }
   return project;
 }
