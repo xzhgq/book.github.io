@@ -38,7 +38,7 @@ export function parseProjectBackup(source: string): ProjectBackup {
       entityIds.size !== value.storyEntities.length ||
       value.sections.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== projectId) ||
       value.documents.some((item) => !isRecord(item) || typeof item.id !== 'string' || typeof item.sectionId !== 'string' || !sectionIds.has(item.sectionId)) ||
-      value.storyEntities.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== value.project.id) ||
+      value.storyEntities.some((item) => !isRecord(item) || typeof item.id !== 'string' || item.projectId !== projectId) ||
       value.storyRelations.some((item) => !isRecord(item) || typeof item.fromId !== 'string' || typeof item.toId !== 'string' || !entityIds.has(item.fromId) || !entityIds.has(item.toId)) ||
       value.snapshots.some((item) => !isRecord(item) || typeof item.documentId !== 'string' || !documentIds.has(item.documentId))) {
     throw new Error('備份檔的章節、正文或關聯資料不完整，為避免遺失內容，已停止還原。');
