@@ -22,24 +22,29 @@ const FOLDER_NAME = '雲朵手稿備份';
 const BACKUP_NAME = '雲朵手稿-全部作品備份.json';
 const SCRIPT_ID = 'google-identity-services';
 
+let googleIdentityPromise: Promise<void> | null = null;
+
 function loadGoogleIdentity(): Promise<void> {
   if (window.google?.accounts.oauth2) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Google 授權程式載入失敗。')), { once: true });
-      return;
-    }
+  if (googleIdentityPromise) return googleIdentityPromise;
+  googleIdentityPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.id = SCRIPT_ID;
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Google 授權程式載入失敗，請檢查網路連線。'));
+    script.onload = () => window.google?.accounts.oauth2
+      ? resolve()
+      : reject(new Error('Google 授權程式載入不完整，請重新整理頁面。'));
+    script.onerror = () => reject(new Error('Google 授權程式載入失敗，請檢查網路連線後重試。'));
+    document.getElementById(SCRIPT_ID)?.remove();
     document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    googleIdentityPromise = null;
+    document.getElementById(SCRIPT_ID)?.remove();
+    throw error;
   });
+  return googleIdentityPromise;
 }
 
 export function preloadGoogleIdentity(): Promise<void> { return loadGoogleIdentity(); }
