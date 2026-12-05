@@ -140,3 +140,14 @@ export async function backupLibraryToGoogleDrive(token: string, json: string): P
   });
   return `https://drive.google.com/drive/u/0/folders/${folderId}`;
 }
+
+
+/** Revoke the current short-lived Google Drive access grant. Existing backup files are not deleted. */
+export async function revokeGoogleDriveAccess(token: string): Promise<void> {
+  const response = await fetch('https://oauth2.googleapis.com/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }),
+  });
+  if (!response.ok) throw new Error(`Google 授權解除失敗（${response.status}），請到 Google 帳戶的第三方連結頁面手動移除。`);
+}
