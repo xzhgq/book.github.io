@@ -103,3 +103,16 @@ https://discord.gg/FT8tXwNtxR
 願你寫下的每一個字，都能帶你走到故事的最後一章。
 
 ✦ Cloud Manuscript — 讓每個故事，都有自己的天空。
+
+
+## Google Drive 雲端備份設定
+
+Google Drive 備份使用每位使用者自己的 Google 帳號，網站不會共用或集中保存使用者的雲端檔案。
+
+正式部署前，請先在 Google Cloud Console 建立 OAuth 2.0「網頁應用程式」用戶端 ID，啟用 Google Drive API，並將 `https://ruuo.pages.dev` 加入已授權的 JavaScript 來源。OAuth 同意畫面需設定為可供目標使用者使用。
+
+在 Cloudflare Pages 專案的建置環境變數中設定：
+
+- `VITE_GOOGLE_CLIENT_ID`：Google OAuth 2.0 網頁應用程式用戶端 ID（不是 Client Secret）。
+
+本功能只要求 `https://www.googleapis.com/auth/drive.file` 權限，並將全部作品 JSON 備份到使用者自己的「雲朵手稿備份」資料夾。存取權杖只在瀏覽器記憶體中使用，不會寫入網站資料庫或 localStorage。使用者需要在每次進行雲端備份時完成 Google 授權。
