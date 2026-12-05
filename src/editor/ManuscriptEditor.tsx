@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { $createParagraphNode, $createTextNode, $getRoot, $getSelection, COMMAND_PRIORITY_HIGH, PASTE_COMMAND, type EditorState, type LexicalEditor } from 'lexical';
+import { $createParagraphNode, $createTextNode, $getRoot, $getSelection, type EditorState, type LexicalEditor } from 'lexical';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { FORMAT_TEXT_COMMAND } from 'lexical';
@@ -44,28 +44,26 @@ function createInitialState(serialized: string) {
 
 function PlainTextPastePlugin() {
   const [editor] = useLexicalComposerContext();
-  useEffect(() => editor.registerCommand(
-    PASTE_COMMAND,
-    (event) => {
-      const clipboard = event.clipboardData;
-      if (!clipboard) return false;
-      const plainText = clipboard.getData('text/plain');
-      if (!plainText) return false;
+  useEffect(() => editor.registerRootListener((root, previousRoot) => {
+    const handlePaste = (event: ClipboardEvent) => {
+      const plainText = event.clipboardData?.getData('text/plain');
+      if (!plainText) return;
       event.preventDefault();
-      const selection = $getSelection();
-      if (!selection) return true;
-      // Turn each source line into a paragraph, preserving intentional blank lines.
-      const lines = plainText.replace(/\\r\\n?/g, '\\n').split('\\n');
-      const paragraphs = lines.map((line) => {
-        const paragraph = $createParagraphNode();
-        if (line.length) paragraph.append($createTextNode(line));
-        return paragraph;
+      editor.update(() => {
+        const selection = $getSelection();
+        if (!selection) return;
+        const lines: string[] = plainText.replace(/\\r\\n?/g, '\\n').split('\\n');
+        const paragraphs = lines.map((line: string) => {
+          const paragraph = $createParagraphNode();
+          if (line.length > 0) paragraph.append($createTextNode(line));
+          return paragraph;
+        });
+        selection.insertNodes(paragraphs);
       });
-      selection.insertNodes(paragraphs);
-      return true;
-    },
-    COMMAND_PRIORITY_HIGH,
-  ), [editor]);
+    };
+    previousRoot?.removeEventListener('paste', handlePaste);
+    root?.addEventListener('paste', handlePaste);
+  }), [editor]);
   return null;
 }
 
@@ -101,7 +99,8 @@ export function ManuscriptEditor({ value, onChange, placeholder, readOnly = fals
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div className="lexical-editor">
-        <FormatRegistrar onRegister={onRegisterFormat} />\n        <PlainTextPastePlugin />
+        <FormatRegistrar onRegister={onRegisterFormat} />
+        <PlainTextPastePlugin />
         <RichTextPlugin
           contentEditable={<ContentEditable contentEditable={!readOnly} className={`manuscript-input lexical-content${readOnly ? ' reading-only' : ''}`} style={{ fontFamily, fontSize: `${fontSize}px` }} aria-label="故事正文" />}
           placeholder={<div className="editor-placeholder">{placeholder}</div>}
