@@ -308,7 +308,7 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  border:1px solid var(--line);border-radius:10px;background:var(--paper);
  color:var(--accent-strong);font-size:13px;text-align:center;cursor:pointer;
 }
-.settings-grid label.settings-import input{display:none}
+.settings-grid label.settings-import input{position:absolute;inset:0;width:100%;height:100%;min-height:100%;margin:0;padding:0;border:0;border-radius:0;opacity:0;cursor:pointer}
 :root[data-theme="dark"] .settings-grid label.settings-import{background:#29372f;color:#c9ded1;border-color:var(--line)}
 @media(max-width:560px){.app-header{gap:10px}.app-header .wordmark{font-size:17px}.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-grid button,.settings-grid label.settings-import{min-height:48px;padding:8px;font-size:12px}}
 
