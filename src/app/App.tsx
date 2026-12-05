@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { database } from '../data/db/database';
 import type { ManuscriptDocument, Project, Snapshot, StorySection } from '../domain/entities/types';
 import { countCharacters, countWords } from '../domain/services/textMetrics';
-import { exportProjectBackup, importProjectBackup } from '../domain/services/backup';
+import { exportProjectBackup, importProjectBackup, parseProjectBackup } from '../domain/services/backup';
 import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
 const now = () => Date.now();
@@ -304,10 +304,17 @@ export function App() {
       const source = await file.text();
       const parsed: unknown = JSON.parse(source);
       const importedTitles: string[] = [];
-      if (parsed && typeof parsed === 'object' && 'format' in parsed && parsed.format === 'cloud-manuscript-library' &&
-          'version' in parsed && parsed.version === 1 && 'projects' in parsed && Array.isArray(parsed.projects)) {
-        for (const item of parsed.projects) importedTitles.push((await importProjectBackup(JSON.stringify(item))).title);
-      } else importedTitles.push((await importProjectBackup(source)).title);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'format' in parsed &&
+          parsed.format === 'cloud-manuscript-library' && 'version' in parsed && parsed.version === 1 &&
+          'projects' in parsed && Array.isArray(parsed.projects)) {
+        // Validate every project before importing any of them, so a malformed
+        // later entry cannot leave a partially restored library.
+        const validated = parsed.projects.map((item) => parseProjectBackup(JSON.stringify(item)));
+        for (const item of validated) importedTitles.push((await importProjectBackup(JSON.stringify(item))).title);
+      } else {
+        parseProjectBackup(source);
+        importedTitles.push((await importProjectBackup(source)).title);
+      }
       await refreshProjects();
       setLibraryNotice('已還原備份：' + importedTitles.length + ' 部作品（以新作品匯入，不覆蓋現有資料）。');
     } catch (error) {
