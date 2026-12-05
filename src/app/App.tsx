@@ -43,6 +43,92 @@ function createStoredZip(files: Array<{ name: string; content: string }>): Blob 
   for (const part of [...chunks, ...central, end]) { archive.set(part, position); position += part.length; }
   return new Blob([archive.buffer as ArrayBuffer], { type: 'application/epub+zip' });
 }
+
+function normalizeImportedManuscript(value: string): string {
+  return value.replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n')
+    .replace(/[\\u2028\\u2029]/g, '\\n')
+    .split(/\\n[\\t \\u00A0\\u3000\\u200B\\uFEFF]*\\n+/)
+    .map((paragraph) => paragraph.replace(/\\n/g, ' ').replace(/[\\t \\u00A0\\u3000]+/g, ' ').trim())
+    .filter(Boolean).join('\\n');
+}
+
+function htmlDocumentToText(source: string): string {
+  const parsed = new DOMParser().parseFromString(source, 'text/html');
+  parsed.querySelectorAll('script,style,head,nav,footer').forEach((node) => node.remove());
+  const blocks = Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,div'))
+    .filter((node) => !Array.from(node.children).some((child) => child.matches('p,h1,h2,h3,h4,li,blockquote,pre,div')));
+  const text = blocks.map((node) => (node.textContent ?? '').trim()).filter(Boolean).join('\\n');
+  return text || (parsed.body.textContent ?? '');
+}
+
+async function readZipTextEntries(file: File): Promise<Map<string, string>> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error('EPUB 壓縮檔結構錯誤，無法讀取。');
+  const count = view.getUint16(end + 10, true);
+  let offset = view.getUint32(end + 16, true);
+  const decoder = new TextDecoder();
+  const entries = new Map<string, string>();
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error('EPUB 目錄資料損毀。');
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+    if (!name.endsWith('/')) {
+      let content: Uint8Array;
+      if (method === 0) content = compressed;
+      else if (method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('此瀏覽器不支援 EPUB 解壓，請改用最新版 Chrome。');
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        content = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else throw new Error('EPUB 使用不支援的壓縮格式。');
+      entries.set(name, decoder.decode(content));
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
+async function epubToText(file: File): Promise<string> {
+  const entries = await readZipTextEntries(file);
+  const container = entries.get('META-INF/container.xml');
+  if (!container) throw new Error('EPUB 缺少 container.xml，檔案不是有效 EPUB。');
+  const containerDoc = new DOMParser().parseFromString(container, 'application/xml');
+  const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
+  if (!opfPath) throw new Error('EPUB 找不到書籍目錄。');
+  const opf = entries.get(opfPath);
+  if (!opf) throw new Error('EPUB 書籍目錄檔遺失。');
+  const opfDoc = new DOMParser().parseFromString(opf, 'application/xml');
+  const base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+  const manifest = new Map(Array.from(opfDoc.querySelectorAll('manifest item')).map((item) => [item.getAttribute('id') ?? '', item.getAttribute('href') ?? '']));
+  const chapters: string[] = [];
+  for (const item of Array.from(opfDoc.querySelectorAll('spine itemref'))) {
+    const href = manifest.get(item.getAttribute('idref') ?? '');
+    if (!href) continue;
+    const path = (base + href).split('/').reduce<string[]>((parts, segment) => {
+      if (segment === '..') parts.pop(); else if (segment !== '.' && segment) parts.push(segment);
+      return parts;
+    }, []).join('/');
+    const html = entries.get(path);
+    if (html) chapters.push(htmlDocumentToText(html));
+  }
+  const result = chapters.filter(Boolean).join('\\n\\n');
+  if (!result.trim()) throw new Error('EPUB 沒有可讀取的章節正文。');
+  return result;
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob), link = window.document.createElement('a');
   link.href = url; link.download = filename; link.click();
@@ -291,32 +377,46 @@ export function App() {
     };
   }, []);
 
-  async function handleTextImport(event: ChangeEvent<HTMLInputElement>) {
+  async function handleDocumentImport(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.txt')) { setMessage('請選擇 .txt 純文字檔。'); input.value = ''; return; }
-    if (!activeProject || !activeSection || !latestDocument.current) { setMessage('請先開啟要匯入文字的作品與章節。'); input.value = ''; return; }
-    if (!window.confirm('匯入 TXT 會取代目前章節的正文，建議先建立版本快照。確定繼續嗎？')) { input.value = ''; return; }
+    const extension = file.name.toLowerCase().split('.').pop();
+    if (!['txt', 'doc', 'docx', 'html', 'htm', 'epub'].includes(extension ?? '')) {
+      setMessage('支援 TXT、Word（本程式匯出的 HTML-DOC／DOCX）、HTML 與 EPUB。');
+      input.value = '';
+      return;
+    }
+    if (!activeProject || !activeSection || !latestDocument.current) {
+      setMessage('請先開啟要匯入文字的作品與章節。');
+      input.value = '';
+      return;
+    }
+    if (!window.confirm('匯入文件會取代目前章節的正文，不會建立整本書的章節。整本作品備份請使用 JSON 還原。確定繼續嗎？')) {
+      input.value = '';
+      return;
+    }
     try {
-      const bytes = await file.arrayBuffer();
-      const view = new Uint8Array(bytes);
       let importedText = '';
-      if (view[0] === 0xff && view[1] === 0xfe) importedText = new TextDecoder('utf-16le').decode(bytes);
-      else if (view[0] === 0xfe && view[1] === 0xff) importedText = new TextDecoder('utf-16be').decode(bytes);
-      else {
-        try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-        catch { importedText = new TextDecoder('big5').decode(bytes); }
+      if (extension === 'epub') importedText = await epubToText(file);
+      else if (extension === 'doc' || extension === 'docx' || extension === 'html' || extension === 'htm') {
+        const source = await file.text();
+        if (!/<(html|body|p|div|w:document)\\b/i.test(source)) {
+          throw new Error('這不是本程式可讀取的 Word HTML 文件。舊式二進位 DOC／DOCX 請先用 Word 另存為 HTML 或 TXT。');
+        }
+        importedText = htmlDocumentToText(source);
+      } else {
+        const bytes = await file.arrayBuffer();
+        const view = new Uint8Array(bytes);
+        if (view[0] === 0xff && view[1] === 0xfe) importedText = new TextDecoder('utf-16le').decode(bytes);
+        else if (view[0] === 0xfe && view[1] === 0xff) importedText = new TextDecoder('utf-16be').decode(bytes);
+        else {
+          try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+          catch { importedText = new TextDecoder('big5').decode(bytes); }
+        }
       }
-      importedText = importedText
-        .replace(/^\uFEFF/, '')
-        .replace(/\r\n?/g, '\n')
-        .replace(/[\u2028\u2029]/g, '\n')
-        // The editor creates one paragraph per newline; remove blank lines so TXT imports do not create oversized empty paragraphs.
-        .replace(/\n[\t \u00A0\u3000\u200B\uFEFF]*\n+/g, '\n')
-        .replace(/^\n+|\n+$/g, '');
-      if (!importedText.trim()) throw new Error('TXT 檔案沒有可匯入的文字。');
-      replaceManuscriptText(importedText);
+      importedText = normalizeImportedManuscript(importedText);
+      if (!importedText) throw new Error('檔案沒有可匯入的文字內容。');
       const currentDocument = latestDocument.current;
       if (!currentDocument) throw new Error('找不到目前章節的文件，未寫入匯入內容。');
       const timestamp = now();
@@ -326,16 +426,18 @@ export function App() {
         updatedAt: timestamp,
       };
       await database.documents.put(updatedDocument);
+      replaceManuscriptText(importedText);
       latestDocument.current = updatedDocument;
       setDocument(updatedDocument);
-      if (activeProject) {
-        await database.projects.update(activeProject.id, { updatedAt: timestamp });
-        setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
-      }
+      await database.projects.update(activeProject.id, { updatedAt: timestamp });
+      setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
       setSaveState('saved');
-      setMessage('TXT 已讀取並寫入目前章節，請確認匯入內容。');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'TXT 讀取失敗，請確認檔案編碼及內容。'); }
-    finally { input.value = ''; }
+      setMessage(file.name + ' 已讀取並寫入目前章節。');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '文件讀取失敗，請確認檔案格式。');
+    } finally {
+      input.value = '';
+    }
   }
   async function handleBackupImport(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -1037,7 +1139,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><label className="settings-import">匯入 TXT 到目前章節<input type="file" accept=".txt,text/plain" onChange={(event) => void handleTextImport(event)} /></label><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><label className="settings-import">匯入文件到目前章節<input type="file" accept=".txt,.doc,.docx,.html,.htm,.epub,text/plain,application/epub+zip" onChange={(event) => void handleDocumentImport(event)} /></label><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
             </div>}
             {toolPanel === 'trash' && <div className="tool-content trash-content">
               <p>刪除的作品與章節會先移到這裡。還原後會回到原本作品；永久刪除後便無法復原。</p>
