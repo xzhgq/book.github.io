@@ -33,10 +33,19 @@ function loadGoogleIdentity(): Promise<void> {
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.onload = () => window.google?.accounts.oauth2
-      ? resolve()
-      : reject(new Error('Google 授權程式載入不完整，請重新整理頁面。'));
-    script.onerror = () => reject(new Error('Google 授權程式載入失敗，請檢查網路連線後重試。'));
+    const timeout = window.setTimeout(() => {
+      reject(new Error('Google 授權程式載入逾時，請檢查網路或內容封鎖設定後重試。'));
+    }, 12000);
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      window.google?.accounts.oauth2
+        ? resolve()
+        : reject(new Error('Google 授權程式載入不完整，請重新整理頁面後重試。'));
+    };
+    script.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error('Google 授權程式載入失敗，請檢查網路連線後重試。'));
+    };
     document.getElementById(SCRIPT_ID)?.remove();
     document.head.appendChild(script);
   }).catch((error: unknown) => {
