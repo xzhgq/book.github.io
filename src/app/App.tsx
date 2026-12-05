@@ -162,7 +162,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>跨裝置視窗定位：</strong>修正從電腦版切回手機版後，工具與設定小視窗可能向下偏移的問題；同步更新可視畫面尺寸與位置，讓視窗重新對齊目前螢幕。</li>
               <li><strong>稿子回收桶：</strong>在「匯出本書 Word」下方新增回收桶入口，可查看已刪除的作品及章節，支援還原與永久刪除，避免誤刪稿件無法找回。</li>
               <li><strong>跨裝置介面整理：</strong>統一手機、電腦與 iOS Safari 的操作層次；改善窄螢幕頂部導覽、工具列瀏覽、桌面編輯寬度，以及 iOS 安全區、鍵盤與彈窗的使用體驗。</li>
-              <li><strong>AI 助手：</strong>以 AI 助手取代原有排版工具，支援自訂 API 網址、API Key 與模型，並可自訂系統提示、輸入內容及結果框架；提供 1,200 至 5,000 tokens 輸出上限設定，可連接支援 OpenAI 相容格式的免費 API。</li>
+              <li><strong>AI 助手：</strong>以 AI 助手取代原有排版工具，支援自訂 API 網址與模型、系統提示、輸入內容及結果框架；提供 1,200 至 5,000 tokens 輸出上限，預設連接 Vexa 免 API Key 免費 AI 服務，API Key 改為選填。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -234,9 +234,9 @@ export function App() {
   const [breakMinutes, setBreakMinutes] = useState(30);
   const [speechRate, setSpeechRate] = useState(1);
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
-  const [aiEndpoint, setAiEndpoint] = useState('https://openrouter.ai/api/v1/chat/completions');
+  const [aiEndpoint, setAiEndpoint] = useState('https://vexa-ai.pages.dev/chat');
   const [aiApiKey, setAiApiKey] = useState('');
-  const [aiModel, setAiModel] = useState('openrouter/free');
+  const [aiModel, setAiModel] = useState('vexa');
   const [aiPrompt, setAiPrompt] = useState('你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
   const [aiInput, setAiInput] = useState('');
   const [aiOutputLimit, setAiOutputLimit] = useState(2000);
@@ -780,9 +780,11 @@ export function App() {
     }
     if (name === 'ai') {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('ai-config')) || 'null') as { endpoint?: string; apiKey?: string; model?: string; prompt?: string; outputLimit?: number } | null;
-      setAiEndpoint(saved?.endpoint || 'https://openrouter.ai/api/v1/chat/completions');
+      const savedEndpoint = saved?.endpoint === 'https://openrouter.ai/api/v1/chat/completions' ? '' : saved?.endpoint;
+      const savedModel = saved?.model === 'openrouter/free' ? '' : saved?.model;
+      setAiEndpoint(savedEndpoint || 'https://vexa-ai.pages.dev/chat');
       setAiApiKey(saved?.apiKey || '');
-      setAiModel(saved?.model || 'openrouter/free');
+      setAiModel(savedModel || 'vexa');
       setAiPrompt(saved?.prompt || '你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
       setAiOutputLimit([1200, 2000, 3000, 4000, 5000].includes(Number(saved?.outputLimit)) ? Number(saved?.outputLimit) : 2000);
       setAiInput(draft);
@@ -816,27 +818,71 @@ export function App() {
     setMessage('AI 助手設定已儲存於此瀏覽器。');
   }
   async function runAiAssistant() {
-    if (!aiEndpoint.trim() || !aiModel.trim() || !aiApiKey.trim()) {
-      setMessage('請先填寫 API 網址、API Key 與模型名稱。');
+    if (!aiEndpoint.trim() || !aiModel.trim()) {
+      setMessage('請確認 API 網址與模型名稱。');
       return;
     }
     if (!aiInput.trim()) { setMessage('請先輸入要交給 AI 處理的內容。'); return; }
     saveToolPreference('ai-config', { endpoint: aiEndpoint.trim(), apiKey: aiApiKey, model: aiModel.trim(), prompt: aiPrompt, outputLimit: aiOutputLimit });
     setAiBusy(true); setAiOutput('');
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+      if (aiApiKey.trim()) headers.Authorization = `Bearer ${aiApiKey.trim()}`;
       const response = await fetch(aiEndpoint.trim(), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aiApiKey.trim()}` },
-        body: JSON.stringify({ model: aiModel.trim(), messages: [{ role: 'system', content: aiPrompt }, { role: 'user', content: aiInput }], max_tokens: aiOutputLimit, stream: false }),
+        headers,
+        body: JSON.stringify({
+          model: aiModel.trim(),
+          messages: [{ role: 'system', content: aiPrompt }, { role: 'user', content: aiInput }],
+          max_tokens: aiOutputLimit,
+          stream: true,
+        }),
       });
-      const payload = await response.json() as { error?: { message?: string } | string; choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }> };
       if (!response.ok) {
-        const detail = typeof payload.error === 'string' ? payload.error : payload.error?.message;
+        const detail = await response.text().catch(() => '');
         throw new Error(detail || `API 回應錯誤（${response.status}）`);
       }
-      const content = payload.choices?.[0]?.message?.content;
-      const result = Array.isArray(content) ? content.map((part) => part.text || '').join('') : content;
-      if (!result) throw new Error('API 沒有回傳可讀取的文字，請確認模型是否支援 OpenAI 相容格式。');
+      if (!response.body) throw new Error('API 沒有提供串流回應，請稍後再試。');
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let result = '';
+      let finished = false;
+      const processLine = (line: string) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) return;
+        const data = trimmed.slice(5).trim();
+        if (!data || data === '[DONE]') { if (data === '[DONE]') finished = true; return; }
+        try {
+          const event = JSON.parse(data) as {
+            error?: { message?: string } | string;
+            choices?: Array<{ delta?: { content?: string | Array<{ text?: string }> }; message?: { content?: string } }>;
+          };
+          if (event.error) {
+            const detail = typeof event.error === 'string' ? event.error : event.error.message;
+            throw new Error(detail || 'AI 服務回傳錯誤。');
+          }
+          const content = event.choices?.[0]?.delta?.content ?? event.choices?.[0]?.message?.content;
+          const chunk = Array.isArray(content) ? content.map((part) => part.text || '').join('') : content;
+          if (chunk) {
+            result += chunk;
+            setAiOutput(result);
+          }
+        } catch (error) {
+          if (error instanceof Error && error.message !== 'Unexpected end of JSON input') throw error;
+        }
+      };
+      while (!finished) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\\r?\\n/);
+        buffer = lines.pop() ?? '';
+        for (const line of lines) processLine(line);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) processLine(buffer);
+      if (!result.trim()) throw new Error('AI 沒有回傳可讀取的文字，請確認模型或免費服務目前是否可用。');
       setAiOutput(result);
     } catch (error) {
       setAiOutput('請求失敗：' + (error instanceof Error ? error.message : '未知錯誤'));
@@ -969,17 +1015,17 @@ export function App() {
             {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
             {toolPanel === 'vocabulary' && <div className="tool-content"><p>記錄作品專有名詞、人名、地名與自訂用語。</p><div className="tool-inline"><input value={vocabularyDraft} onChange={(event) => setVocabularyDraft(event.target.value)} placeholder="輸入詞彙" /><button onClick={() => { const next = [...vocabulary, vocabularyDraft.trim()].filter(Boolean); setVocabulary(next); saveToolPreference('vocabulary', next); setVocabularyDraft(''); }}>新增</button></div><ul className="vocabulary-list">{vocabulary.map((word, index) => <li key={index}><span>{word}</span><button onClick={() => { const next = vocabulary.filter((_, i) => i !== index); setVocabulary(next); saveToolPreference('vocabulary', next); }}>移除</button></li>)}</ul></div>}
             {toolPanel === 'ai' && <div className="tool-content ai-assistant-content">
-              <p>可連接自訂 OpenAI 相容 API。API Key 只保存在目前瀏覽器，請勿在共用裝置保存。</p>
-              <label>API 網址</label><input value={aiEndpoint} onChange={(event) => setAiEndpoint(event.target.value)} placeholder="https://openrouter.ai/api/v1/chat/completions" />
-              <label>API Key</label><input type="password" autoComplete="off" value={aiApiKey} onChange={(event) => setAiApiKey(event.target.value)} placeholder="貼上你的 API Key" />
-              <label>模型名稱</label><input value={aiModel} onChange={(event) => setAiModel(event.target.value)} placeholder="預設 openrouter/free（免費模型自動路由）" />
+              <p>預設使用 Vexa 免費 AI 服務，不需要 API Key。服務可能有流量限制，免費額度與可用性依服務狀態而異；也可自行更換相容服務。</p>
+              <label>API 網址</label><input value={aiEndpoint} onChange={(event) => setAiEndpoint(event.target.value)} placeholder="https://vexa-ai.pages.dev/chat" />
+              <label>API Key（選填）</label><input type="password" autoComplete="off" value={aiApiKey} onChange={(event) => setAiApiKey(event.target.value)} placeholder="預設免 Key；使用其他服務時才需要填寫" />
+              <label>模型名稱</label><input value={aiModel} onChange={(event) => setAiModel(event.target.value)} placeholder="預設 vexa" />
               <label>系統指令／提示框架</label><textarea rows={4} value={aiPrompt} onChange={(event) => setAiPrompt(event.target.value)} placeholder="設定 AI 的角色、語氣與處理規則…" />
               <label>輸入內容／任務</label><textarea rows={8} value={aiInput} onChange={(event) => setAiInput(event.target.value)} placeholder="貼上要續寫、潤稿、分析或整理的內容…" />
               <label>輸出上限：{aiOutputLimit.toLocaleString()} tokens</label><select value={aiOutputLimit} onChange={(event) => setAiOutputLimit(Number(event.target.value))}><option value={1200}>1,200</option><option value={2000}>2,000</option><option value={3000}>3,000</option><option value={4000}>4,000</option><option value={5000}>5,000</option></select>
               <div className="tool-actions"><button onClick={saveAiConfig}>儲存設定</button><button disabled={aiBusy} onClick={() => void runAiAssistant()}>{aiBusy ? 'AI 生成中…' : '送出給 AI'}</button></div>
               <label>AI 結果</label><textarea className="ai-result" rows={10} readOnly value={aiOutput} placeholder="AI 回覆會顯示在這裡，可自行複製後貼回正文。" />
               {aiOutput && <div className="tool-actions"><button onClick={() => { void navigator.clipboard?.writeText(aiOutput); setMessage('AI 結果已複製。'); }}>複製結果</button><button onClick={() => { replaceManuscriptText(aiOutput); setToolPanel(null); setMessage('已將 AI 結果放入正文，請確認後儲存。'); }}>以結果取代正文</button></div>}
-              <small>輸出上限是 API token 參數，不等於保證字數；實際長度及免費額度由 API 供應商與模型決定。請使用支援 OpenAI Chat Completions 格式的服務。</small>
+              <small>輸出上限是 token 參數，不等於保證中文字數；Vexa 免費服務可能依 IP 流量限制，未公布固定每日次數或字數額度。實際可用長度與服務穩定性依供應商及模型決定。預設 Vexa 使用免 Key 串流格式；自訂服務需支援相容的 SSE Chat 格式。</small>
             </div>}
             {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>今日新增字數（目前章節）</span><strong>{dailyProgress.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, dailyProgress / dailyGoal * 100) + '%'}} /></div></div><small>以首次開啟每日目標時的目前章節字數作為起點，統計此章節之後增加的字元；不跨章節累計。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
             {toolPanel === 'font' && <div className="tool-content"><div className="font-format-group"><strong>文字格式</strong><div className="font-format-tools"><button type="button" className="font-format-button" aria-label="套用粗體" title="粗體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('bold')}><strong>B</strong></button><button type="button" className="font-format-button" aria-label="套用斜體" title="斜體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('italic')}><em>I</em></button><button type="button" className="font-format-button" aria-label="套用底線" title="底線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('underline')}><u>U</u></button><button type="button" className="font-format-button" aria-label="套用刪除線" title="刪除線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('strikethrough')}><s>S</s></button></div></div><label>字型</label><select value={fontFamily} onChange={(event) => { const next = event.target.value; setFontFamily(next); saveToolPreference('font', {fontFamily:next,fontSize}); }}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => { const next = Number(event.target.value); setFontSize(next); saveToolPreference('font', {fontFamily,fontSize:next}); }} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
