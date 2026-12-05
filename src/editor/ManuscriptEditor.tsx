@@ -44,7 +44,7 @@ function createInitialState(serialized: string) {
 
 function PlainTextPastePlugin() {
   const [editor] = useLexicalComposerContext();
-  useEffect(() => editor.registerRootListener((root, previousRoot) => {
+  useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
       const plainText = event.clipboardData?.getData('text/plain');
       if (!plainText) return;
@@ -52,7 +52,7 @@ function PlainTextPastePlugin() {
       editor.update(() => {
         const selection = $getSelection();
         if (!selection) return;
-        const lines: string[] = plainText.replace(/\\r\\n?/g, '\\n').split('\\n');
+        const lines: string[] = plainText.replace(/\r\n?/g, '\n').split('\n');
         const paragraphs = lines.map((line: string) => {
           const paragraph = $createParagraphNode();
           if (line.length > 0) paragraph.append($createTextNode(line));
@@ -61,9 +61,11 @@ function PlainTextPastePlugin() {
         selection.insertNodes(paragraphs);
       });
     };
-    previousRoot?.removeEventListener('paste', handlePaste);
-    root?.addEventListener('paste', handlePaste);
-  }), [editor]);
+    return editor.registerRootListener((root, previousRoot) => {
+      previousRoot?.removeEventListener('paste', handlePaste);
+      root?.addEventListener('paste', handlePaste);
+    });
+  }, [editor]);
   return null;
 }
 
