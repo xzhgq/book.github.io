@@ -109,7 +109,7 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
           </section>
           <section className="about-section">
             <h3>🚀 如何開始使用</h3>
-            <ol><li>開啟官方網站：<a href="https://roou.pages.dev/" target="_blank" rel="noreferrer">https://roou.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
+            <ol><li>開啟官方網站：開發的APP 進行操作介面。 target="_blank" rel="noreferrer">https://roou.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
             <p>不需要一次學會所有功能，也不必為了開始寫作做太多準備。<strong>從第一句開始就好。</strong></p>
           </section>
           <section className="about-section">
@@ -126,7 +126,7 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <h3>🗺️ 七、聯絡與交流</h3>
             <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎加入社群與我們交流。</p>
             <p><strong>Discord 社群：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://discord.gg/FT8tXwNtxR</a></p>
-            <p><strong>官方網站：</strong><br/><a href="https://roou.pages.dev/" target="_blank" rel="noreferrer">https://roou.pages.dev/</a></p>
+            <p><strong>官方網站：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://roou.pages.dev/</a></p>
             <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
           </section>
           <section className="about-section">
