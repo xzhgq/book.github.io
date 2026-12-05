@@ -176,6 +176,7 @@ body{color:var(--ink);background:var(--paper);transition:background .18s ease,co
 .tool-panel-header strong{font-size:17px}
 .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .settings-grid button,.tool-content>button,.tool-actions button,.tool-inline button{min-height:42px;border:1px solid var(--line);background:var(--paper);color:var(--accent-strong);font-size:13px}
+.google-backup-status{grid-column:1/-1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .tool-content{display:grid;gap:12px;font-size:13px;line-height:1.65}
 .tool-content p,.tool-content small{margin:0;color:var(--muted)}
 .tool-content label{font-weight:650;color:var(--ink)}
