@@ -103,3 +103,17 @@ https://discord.gg/FT8tXwNtxR
 願你寫下的每一個字，都能帶你走到故事的最後一章。
 
 ✦ Cloud Manuscript — 讓每個故事，都有自己的天空。
+
+
+---
+
+## Cloudflare Pages 部署設定
+
+本專案使用 Vite 建置。Cloudflare Pages 的 Git 整合設定請使用：
+
+- Framework preset：Vite
+- Build command：`npm run build`
+- Build output directory：`dist`
+- Root directory：`/`
+
+`wrangler.toml` 已將 Pages 專案名稱及建置輸出目錄納入版本控制。注意：Cloudflare Pages 的 Git 整合仍須在專案的 Build settings 中設定 Build command；Wrangler 設定檔不能代替這項後台設定。
