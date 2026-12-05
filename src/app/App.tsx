@@ -3,6 +3,7 @@ import { database } from '../data/db/database';
 import type { ManuscriptDocument, Project, Snapshot, StorySection } from '../domain/entities/types';
 import { countCharacters, countWords } from '../domain/services/textMetrics';
 import { exportProjectBackup, importProjectBackup } from '../domain/services/backup';
+import { backupLibraryToGoogleDrive, preloadGoogleIdentity } from '../domain/services/googleDriveBackup';
 import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
 const now = () => Date.now();
@@ -139,8 +140,9 @@ function AboutDialog({ onClose, page, onPageChange }: { onClose: () => void; pag
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
           </section></>}
           {page === 'updates' && <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.1</span></div>
-            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.1</p>
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.2</span></div>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.2</p>
+            <ul><li><strong>Google 雲端備份：</strong>在「備份與匯出」新增按鈕，使用者可授權自己的 Google 帳號，將全部作品備份到個人 Google Drive。</li></ul>
             <ul>
               <li><strong>寫作資訊：</strong>在「正在寫作」旁同步顯示字數與字元數。</li>
               <li><strong>自動儲存提示：</strong>明確顯示自動儲存中、已自動儲存或儲存失敗，並提示定期備份。</li>
@@ -199,6 +201,7 @@ export function App() {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [message, setMessage] = useState('');
   const [libraryNotice, setLibraryNotice] = useState('');
+  const [googleBackupStatus, setGoogleBackupStatus] = useState('');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [breakEnabled, setBreakEnabled] = useState(false);
   const [breakMinutes, setBreakMinutes] = useState(30);
@@ -218,6 +221,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    preloadGoogleIdentity();
     let active = true;
     void refreshProjects().finally(() => { if (active) setReady(true); });
     return () => { active = false; };
@@ -279,6 +283,20 @@ export function App() {
       downloadBlob(new Blob([source], { type: 'application/json;charset=utf-8' }), '雲朵手稿-全部作品備份.json');
       setMessage('全部作品備份已匯出。');
     } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
+  }
+
+  async function backupAllToGoogleDrive() {
+    setGoogleBackupStatus('正在準備 Google 雲端備份…');
+    try {
+      const clientId = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_CLIENT_ID ?? '';
+      const liveProjects = (await database.projects.toArray()).filter((item) => !item.deletedAt);
+      const backups = await Promise.all(liveProjects.map(async (project) => JSON.parse(await exportProjectBackup(project.id))));
+      const source = JSON.stringify({ format: 'cloud-manuscript-library', version: 1, exportedAt: now(), projects: backups }, null, 2);
+      await backupLibraryToGoogleDrive(clientId, source);
+      setGoogleBackupStatus(`已備份 ${liveProjects.length} 部作品至你的 Google Drive。`);
+    } catch (error) {
+      setGoogleBackupStatus(error instanceof Error ? error.message : 'Google 雲端備份失敗，請稍後再試。');
+    }
   }
 
   async function exportCurrentBook(format: 'txt' | 'doc' | 'epub') {
@@ -738,7 +756,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void backupAllToGoogleDrive()}>備份至 Google 雲端硬碟</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small>{googleBackupStatus && <small role="status">{googleBackupStatus}</small>}</div>
             </div>}
             {toolPanel === 'break-settings' && <div className="tool-content">
               <label className="settings-check"><input type="checkbox" checked={breakEnabled} onChange={(event) => { const enabled = event.target.checked; setBreakEnabled(enabled); saveToolPreference('break-reminder', { enabled, minutes: breakMinutes }); }} /> 開啟定時休息提醒</label>
