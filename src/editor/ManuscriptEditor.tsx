@@ -57,8 +57,12 @@ function PlainTextPastePlugin() {
         .replace(/^\n+|\n+$/g, '');
       // Empty-looking lines also count when they contain full-width spaces,
       // non-breaking spaces, zero-width spaces, or a BOM.
-      const blocks = normalized
-        .split(/\n(?:[\t \u00A0\u3000\u200B\uFEFF]*\n)+/u)
+      const blankLinePattern = /\n(?:[\t \u00A0\u3000\u200B\uFEFF]*\n)+/u;
+      // Some copied TXT sources use one newline per paragraph instead of a blank line.
+      // Prefer blank-line grouping; when none exist, treat each non-empty line as a paragraph.
+      const blocks = (blankLinePattern.test(normalized)
+        ? normalized.split(blankLinePattern)
+        : normalized.split('\n'))
         .filter((block) => block.trim().length > 0);
       const paragraphs = blocks.map((block) => {
         const paragraph = $createParagraphNode();
