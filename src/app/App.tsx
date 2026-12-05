@@ -318,7 +318,7 @@ export function App() {
   }
   async function downloadAllBackup() {
     try {
-      const liveProjects = (await database.projects.toArray()).filter((item) => !item.deletedAt);
+      const liveProjects = await database.projects.toArray();
       const backups = await Promise.all(liveProjects.map(async (project) => JSON.parse(await exportProjectBackup(project.id))));
       const source = JSON.stringify({ format: 'cloud-manuscript-library', version: 1, exportedAt: now(), projects: backups }, null, 2);
       downloadBlob(new Blob([source], { type: 'application/json;charset=utf-8' }), '雲朵手稿-全部作品備份.json');
@@ -987,7 +987,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原時會建立新的作品，不會覆蓋目前作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('doc')}>匯出本書 Word</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept="application/json,.json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
             </div>}
             {toolPanel === 'trash' && <div className="tool-content trash-content">
               <p>刪除的作品與章節會先移到這裡。還原後會回到原本作品；永久刪除後便無法復原。</p>
