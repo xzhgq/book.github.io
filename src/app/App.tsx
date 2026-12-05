@@ -101,6 +101,24 @@ async function readZipTextEntries(file: File): Promise<Map<string, string>> {
   return entries;
 }
 
+async function docxToText(file: File): Promise<string> {
+  const entries = await readZipTextEntries(file);
+  const documentXml = entries.get('word/document.xml');
+  if (!documentXml) throw new Error('DOCX 缺少 Word 正文資料，檔案可能已損毀。');
+  const xml = new DOMParser().parseFromString(documentXml, 'application/xml');
+  const paragraphs = Array.from(xml.getElementsByTagNameNS('*', 'p')).map((paragraph) => {
+    const parts: string[] = [];
+    for (const node of Array.from(paragraph.getElementsByTagNameNS('*', '*'))) {
+      if (node.localName === 't') parts.push(node.textContent ?? '');
+      else if (node.localName === 'tab') parts.push('\\t');
+      else if (node.localName === 'br' || node.localName === 'cr') parts.push('\\n');
+    }
+    return parts.join('');
+  }).filter((paragraph) => paragraph.trim());
+  if (!paragraphs.length) throw new Error('DOCX 沒有可讀取的正文。');
+  return paragraphs.join('\\n\\n');
+}
+
 async function epubToText(file: File): Promise<string> {
   const entries = await readZipTextEntries(file);
   const container = entries.get('META-INF/container.xml');
@@ -383,7 +401,7 @@ export function App() {
     if (!file) return;
     const extension = file.name.toLowerCase().split('.').pop();
     if (!['txt', 'doc', 'docx', 'html', 'htm', 'epub'].includes(extension ?? '')) {
-      setMessage('支援 TXT、Word（本程式匯出的 HTML-DOC／DOCX）、HTML 與 EPUB。');
+      setMessage('支援 TXT、Word DOC／DOCX、HTML 與 EPUB。');
       input.value = '';
       return;
     }
@@ -398,11 +416,11 @@ export function App() {
     }
     try {
       let importedText = '';
-      if (extension === 'epub') importedText = await epubToText(file);
+      if (extension === 'epub') importedText = await epubToText(file);\n      else if (extension === 'docx') importedText = await docxToText(file);
       else if (extension === 'doc' || extension === 'docx' || extension === 'html' || extension === 'htm') {
         const source = await file.text();
         if (!/<(html|body|p|div|w:document)\\b/i.test(source)) {
-          throw new Error('這不是本程式可讀取的 Word HTML 文件。舊式二進位 DOC／DOCX 請先用 Word 另存為 HTML 或 TXT。');
+          throw new Error('這不是本程式可讀取的 Word 文件。舊式二進位 DOC 請先用 Word 另存為 HTML 或 TXT。');
         }
         importedText = htmlDocumentToText(source);
       } else {
