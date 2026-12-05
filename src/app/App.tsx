@@ -469,7 +469,7 @@ export function App() {
         importedBook = await epubToBook(file);
       } else if (extension === 'doc' || extension === 'html' || extension === 'htm') {
         const source = await file.text();
-        if (!/<(html|body|p|div|w:document)\\b/i.test(source)) {
+        if (!/<(html|body|p|div|w:document)\b/i.test(source)) {
           throw new Error('這不是可讀取的 Word HTML 文件。舊式二進位 DOC 請先用 Word 另存為 HTML 或 TXT。');
         }
         importedBook = htmlDocumentToBook(source, file.name.replace(/\.(doc|html?)$/i, ''));
