@@ -117,7 +117,7 @@ export function disconnectGoogleDrive(): Promise<void> {
     try { return window.sessionStorage.getItem(GOOGLE_TOKEN_KEY); }
     catch { return null; }
   })();
-  if (!token) return Promise.resolve();
+  if (!token) return Promise.reject(new Error('目前沒有可撤銷的工作階段授權。若要完全移除應用程式存取權，請前往 Google 帳戶的第三方連線設定。'));
   return new Promise((resolve, reject) => {
     const revoke = window.google?.accounts.oauth2.revoke;
     if (!revoke) {
