@@ -308,7 +308,13 @@ export function App() {
         try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
         catch { importedText = new TextDecoder('big5').decode(bytes); }
       }
-      importedText = importedText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+      importedText = importedText
+        .replace(/^\uFEFF/, '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/[\u2028\u2029]/g, '\n')
+        // The editor creates one paragraph per newline; remove blank lines so TXT imports do not create oversized empty paragraphs.
+        .replace(/\n[\t \u00A0\u3000\u200B\uFEFF]*\n+/g, '\n')
+        .replace(/^\n+|\n+$/g, '');
       if (!importedText.trim()) throw new Error('TXT 檔案沒有可匯入的文字。');
       replaceManuscriptText(importedText);
       const currentDocument = latestDocument.current;
