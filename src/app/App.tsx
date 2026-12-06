@@ -448,16 +448,25 @@ export function App() {
         const book = await epubToBook(file);
         const chapters = book.chapters.map((chapter) => ({ title: chapter.title.trim() || '未命名章節', text: chapter.text.trim() })).filter((chapter) => chapter.text);
         if (!chapters.length) throw new Error('EPUB 沒有可匯入的章節正文。');
-        if (!window.confirm('將以新作品匯入「' + book.title + '」，並建立 ' + chapters.length + ' 個章節；不會覆蓋現有作品。確定繼續嗎？')) return;
+        if (!activeProject) throw new Error('請先開啟要加入章節的作品，再匯入 EPUB。');
+        if (!window.confirm('將 EPUB「' + book.title + '」的 ' + chapters.length + ' 個章節加入目前作品「' + activeProject.title + '」；不會新增作品，也不會覆蓋現有章節。確定繼續嗎？')) return;
         const timestamp = now();
-        const project: Project = { id: id(), title: book.title.trim() || file.name.replace(/\.epub$/i, ''), author: '', synopsis: '', language: 'zh-Hant', status: 'draft', createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
-        const sections: StorySection[] = chapters.map((chapter, index) => ({ id: id(), projectId: project.id, parentId: null, kind: 'chapter', title: chapter.title, sortKey: String(index + 1).padStart(6, '0'), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
-        const documents: ManuscriptDocument[] = sections.map((section, index) => ({ id: id(), sectionId: section.id, revision: 0, editorState: '', plainText: chapters[index].text, wordCount: countWords(chapters[index].text), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
+        const existingSections = await database.sections.where('projectId').equals(activeProject.id).toArray();
+        const lastSortNumber = existingSections.reduce((maximum, section) => {
+          const value = Number.parseInt(section.sortKey, 10);
+          return Number.isFinite(value) ? Math.max(maximum, value) : maximum;
+        }, 0);
+        const importedSections: StorySection[] = chapters.map((chapter, index) => ({ id: id(), projectId: activeProject.id, parentId: null, kind: 'chapter', title: chapter.title, sortKey: String(lastSortNumber + index + 1).padStart(6, '0'), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
+        const documents: ManuscriptDocument[] = importedSections.map((section, index) => ({ id: id(), sectionId: section.id, revision: 0, editorState: '', plainText: chapters[index].text, wordCount: countWords(chapters[index].text), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
         await database.transaction('rw', [database.projects, database.sections, database.documents], async () => {
-          await database.projects.add(project); await database.sections.bulkAdd(sections); await database.documents.bulkAdd(documents);
+          await database.sections.bulkAdd(importedSections);
+          await database.documents.bulkAdd(documents);
+          await database.projects.update(activeProject.id, { updatedAt: timestamp });
         });
-        await refreshProjects(); await openProject(project, sections[0].id);
-        setMessage(file.name + ' 已匯入完整作品，共 ' + chapters.length + ' 個章節。');
+        setSections((current) => [...current, ...importedSections]);
+        setActiveProject((current) => current ? { ...current, updatedAt: timestamp } : current);
+        await refreshProjects();
+        setMessage(file.name + ' 已加入目前作品「' + activeProject.title + '」，新增 ' + chapters.length + ' 個章節。');
         return;
       }
       if (extension !== 'txt') throw new Error('目前支援 TXT 與 EPUB 檔案匯入。');
