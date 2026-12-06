@@ -124,7 +124,7 @@ export function ManuscriptEditor({ value, onChange, placeholder, readOnly = fals
         <FormatRegistrar onRegister={onRegisterFormat} />
         <PlainTextPastePlugin />
         <RichTextPlugin
-          contentEditable={<ContentEditable contentEditable={!readOnly} className={`manuscript-input lexical-content${readOnly ? ' reading-only' : ''}`} style={{ fontFamily, fontSize: `${fontSize}px`, lineHeight }} aria-label="故事正文" />}
+          contentEditable={<ContentEditable contentEditable={!readOnly} className={`manuscript-input lexical-content${readOnly ? ' reading-only' : ''}`} style={{ fontFamily, fontSize: `${fontSize}px`, lineHeight, "--editor-line-height": lineHeight } as CSSProperties} aria-label="故事正文" />}
           placeholder={<div className="editor-placeholder">{placeholder}</div>}
           ErrorBoundary={LexicalErrorBoundary}
         />
