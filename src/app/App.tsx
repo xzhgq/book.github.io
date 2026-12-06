@@ -446,7 +446,7 @@ export function App() {
     try {
       if (extension === 'epub') {
         const book = await epubToBook(file);
-        const chapters = book.chapters.map((chapter) => ({ title: chapter.title.trim() || '未命名章節', text: normalizeImportedManuscript(chapter.text) })).filter((chapter) => chapter.text);
+        const chapters = book.chapters.map((chapter) => ({ title: chapter.title.trim() || '未命名章節', text: chapter.text.trim() })).filter((chapter) => chapter.text);
         if (!chapters.length) throw new Error('EPUB 沒有可匯入的章節正文。');
         if (!window.confirm('將以新作品匯入「' + book.title + '」，並建立 ' + chapters.length + ' 個章節；不會覆蓋現有作品。確定繼續嗎？')) return;
         const timestamp = now();
