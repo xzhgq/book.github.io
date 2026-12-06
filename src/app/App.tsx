@@ -54,7 +54,49 @@ function htmlDocumentToText(source: string): string {
 }
 
 
-async function readZipTextEntriesasync function epubToBook(file: File): Promise<{ title: string; chapters: Array<{ title: string; text: string }> }> {
+async function readZipTextEntries(file: File): Promise<Map<string, string>> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error('EPUB 壓縮檔結構錯誤，無法讀取。');
+  const count = view.getUint16(end + 10, true);
+  let offset = view.getUint32(end + 16, true);
+  const decoder = new TextDecoder();
+  const entries = new Map<string, string>();
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error('EPUB 目錄資料損毀。');
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+    if (!name.endsWith('/')) {
+      let content: Uint8Array;
+      if (method === 0) content = compressed;
+      else if (method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('此瀏覽器不支援 EPUB 解壓，請改用最新版 Chrome。');
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        content = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else throw new Error('EPUB 使用不支援的壓縮格式。');
+      entries.set(name, decoder.decode(content));
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
+
+
+async function epubToBook(file: File): Promise<{ title: string; chapters: Array<{ title: string; text: string }> }> {
   const entries = await readZipTextEntries(file);
   const container = entries.get('META-INF/container.xml');
   if (!container) throw new Error('EPUB 缺少 container.xml，檔案不是有效 EPUB。');
