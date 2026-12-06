@@ -770,3 +770,15 @@ button { touch-action: manipulation; }
   .inspiration-refresh{min-height:44px;padding-inline:18px;font-size:14px}
   .desk-signoff{margin-top:42px;font-size:13px}
 }
+
+
+/* Speech reader controls: dismissible hint and voice selection. */
+.speech-settings-content{gap:12px}
+.speech-hint{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--muted);font-size:12px;line-height:1.65}
+.speech-hint>span{flex:1;min-width:0}
+.speech-hint-close{flex:0 0 28px;min-width:28px;min-height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:19px;line-height:1}
+.speech-voice-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px}
+.speech-voice-picker>span{width:100%;font-size:12px;color:var(--muted)}
+.speech-voice-picker button{min-height:38px;min-width:76px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px}
+.speech-voice-picker button.selected{border-color:var(--accent-strong);background:var(--accent-strong);color:#fff}
+.speech-voice-picker button:focus-visible,.speech-hint-close:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}

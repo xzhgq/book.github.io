@@ -387,6 +387,12 @@ export function App() {
   const [breakMinutes, setBreakMinutes] = useState(30);
   const [speechRate, setSpeechRate] = useState(1);
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
+  const [speechGender, setSpeechGender] = useState<'female' | 'male'>('female');
+  const [speechVoices, setSpeechVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [speechHintVisible, setSpeechHintVisible] = useState(true);
+  const speechQueueRef = useRef<string[]>([]);
+  const speechIndexRef = useRef(0);
+  const speechPausedRef = useRef(false);
   const [aiEndpoint, setAiEndpoint] = useState('https://vexa-ai.pages.dev/chat');
   const [aiApiKey, setAiApiKey] = useState('');
   const [aiModel, setAiModel] = useState('vexa');
@@ -994,6 +1000,7 @@ export function App() {
     try { window.localStorage.setItem(toolStorageKey(name), JSON.stringify(value)); } catch { setMessage('無法儲存設定，請檢查裝置儲存空間。'); }
   }
   function openTool(name: string) {
+    if (name === 'speech-settings') setSpeechHintVisible(true);
     if (name === 'outline') setOutlineText(window.localStorage.getItem(toolStorageKey('outline')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('outline'))!) : '');
     if (name === 'vocabulary') setVocabulary(window.localStorage.getItem(toolStorageKey('vocabulary')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('vocabulary'))!) : []);
     if (name === 'goal') {
@@ -1034,24 +1041,79 @@ export function App() {
     }
     setToolPanel(name);
   }
+  function speakNextSpeechChunk() {
+    if (speechPausedRef.current) return;
+    const chunk = speechQueueRef.current[speechIndexRef.current];
+    if (!chunk) { setSpeechStatus('idle'); return; }
+    const utterance = new SpeechSynthesisUtterance(chunk);
+    utterance.lang = 'zh-TW';
+    utterance.rate = speechRate;
+    const voices = window.speechSynthesis.getVoices();
+    const genderPattern = speechGender === 'female' ? /female|woman|girl|女|hsiao.?chen|xiaoxiao|ting.?ting/i : /male|man|boy|男|yun.?jhe|yunxi|kangkang/i;
+    const matched = voices.find((voice) => /^zh-TW/i.test(voice.lang) && genderPattern.test(voice.name))
+      ?? voices.find((voice) => /^zh/i.test(voice.lang) && genderPattern.test(voice.name));
+    const preferred = matched ?? voices.find((voice) => /^zh-TW/i.test(voice.lang));
+    if (preferred) utterance.voice = preferred;
+    utterance.onstart = () => setSpeechStatus('speaking');
+    utterance.onend = () => {
+      if (speechPausedRef.current) return;
+      speechIndexRef.current += 1;
+      speakNextSpeechChunk();
+    };
+    utterance.onerror = (event) => {
+      if (event.error === 'canceled' || event.error === 'interrupted') return;
+      speechPausedRef.current = false;
+      setSpeechStatus('idle');
+      setMessage('語音朗讀中斷，請重新點擊朗讀。');
+    };
+    window.speechSynthesis.speak(utterance);
+  }
   function startSpeech() {
     if (!draft.trim() || !('speechSynthesis' in window)) {
       setMessage(draft.trim() ? '目前瀏覽器不支援語音朗讀。' : '目前章節沒有可朗讀的文字。');
       return;
     }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(draft);
-    utterance.lang = 'zh-TW';
-    utterance.rate = speechRate;
-    utterance.onstart = () => setSpeechStatus('speaking');
-    utterance.onend = () => setSpeechStatus('idle');
-    utterance.onerror = () => setSpeechStatus('idle');
-    window.speechSynthesis.speak(utterance);
+    speechPausedRef.current = false;
+    const sentences = draft.match(/[^。！？.!?\\n]+[。！？.!?\\n]*/g) ?? [draft];
+    speechQueueRef.current = sentences.flatMap((sentence) => {
+      const chars = Array.from(sentence.trim());
+      const parts: string[] = [];
+      for (let offset = 0; offset < chars.length; offset += 120) {
+        const part = chars.slice(offset, offset + 120).join('').trim();
+        if (part) parts.push(part);
+      }
+      return parts;
+    });
+    speechIndexRef.current = 0;
+    speakNextSpeechChunk();
+  }
+  function toggleSpeechPause() {
+    if (speechStatus === 'paused') {
+      speechPausedRef.current = false;
+      window.speechSynthesis.resume();
+      if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) speakNextSpeechChunk();
+      setSpeechStatus('speaking');
+    } else if (speechStatus === 'speaking') {
+      speechPausedRef.current = true;
+      window.speechSynthesis.pause();
+      setSpeechStatus('paused');
+    }
   }
   function stopSpeech() {
+    speechPausedRef.current = false;
+    speechQueueRef.current = [];
+    speechIndexRef.current = 0;
     window.speechSynthesis?.cancel();
     setSpeechStatus('idle');
   }
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const refreshSpeechVoices = () => setSpeechVoices(window.speechSynthesis.getVoices());
+    refreshSpeechVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', refreshSpeechVoices);
+  }, []);
   function replaceManuscriptText(next: string) {
     latestDraft.current = next; latestEditorState.current = ''; setDraft(next); setDraftEditorState('');
     setEditorGeneration((value) => value + 1);
@@ -1250,10 +1312,13 @@ export function App() {
               </select>
               <small>開啟後，寫作頁每隔指定時間會顯示休息提醒。</small>
             </div>}
-            {toolPanel === 'speech-settings' && <div className="tool-content">
+            {toolPanel === 'speech-settings' && <div className="tool-content speech-settings-content">
+              {speechHintVisible && <div className="speech-hint" role="note"><span>點擊「朗讀目前章節」即可聆聽；朗讀時可暫停、繼續或停止。</span><button type="button" className="speech-hint-close" aria-label="關閉提示" onClick={() => setSpeechHintVisible(false)}>×</button></div>}
               <label>朗讀速度：{speechRate.toFixed(1)} 倍</label><input type="range" min="0.8" max="1.5" step="0.1" value={speechRate} onChange={(event) => { const rate = Number(event.target.value); setSpeechRate(rate); saveToolPreference('speech-rate', rate); }} />
-              <div className="settings-grid"><button onClick={startSpeech}>朗讀目前章節</button><button onClick={() => { if (speechStatus === 'paused') { window.speechSynthesis.resume(); setSpeechStatus('speaking'); } else if (speechStatus === 'speaking') { window.speechSynthesis.pause(); setSpeechStatus('paused'); } }}>{speechStatus === 'paused' ? '繼續朗讀' : '暫停朗讀'}</button><button onClick={stopSpeech}>停止朗讀</button></div>
-              <small>使用瀏覽器內建語音功能，不會上傳章節文字；發音效果依裝置及瀏覽器而異。</small>
+              <div className="settings-grid"><button onClick={startSpeech}>朗讀目前章節</button><button onClick={toggleSpeechPause} disabled={speechStatus === 'idle'}>{speechStatus === 'paused' ? '繼續朗讀' : '暫停朗讀'}</button><button onClick={stopSpeech} disabled={speechStatus === 'idle'}>停止朗讀</button></div>
+              <div className="speech-voice-picker" role="group" aria-label="選擇朗讀聲音"><span>朗讀聲音</span><button type="button" className={speechGender === 'female' ? 'selected' : ''} aria-pressed={speechGender === 'female'} onClick={() => setSpeechGender('female')}>女聲</button><button type="button" className={speechGender === 'male' ? 'selected' : ''} aria-pressed={speechGender === 'male'} onClick={() => setSpeechGender('male')}>男聲</button></div>
+              <small>使用裝置／瀏覽器提供的語音，不會上傳章節文字。男女聲選項會依可用語音名稱嘗試配對；若裝置沒有相應聲音，會使用可用的繁體中文語音。</small>
+              <small>{speechVoices.length ? `目前偵測到 ${speechVoices.length} 種語音。` : '正在偵測裝置可用語音；語音清單可能需要稍候載入。'}</small>
             </div>}
             {toolPanel === 'convert' && <div className="tool-content"><p>轉換目前章節全文。轉換後可使用版本紀錄還原。</p><div className="tool-actions"><button onClick={() => { convertChinese('traditional'); setToolPanel(null); }}>轉為繁體</button><button onClick={() => { convertChinese('simplified'); setToolPanel(null); }}>轉為簡體</button></div><small>內建常用字對照，部分異體字、詞彙及專有名詞請自行校對。</small></div>}
             {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
