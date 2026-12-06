@@ -711,7 +711,7 @@ button { touch-action: manipulation; }
 @media(prefers-reduced-motion:reduce){.type-option{transition:none}}
 
 
-/* v2.1.6: use more of the available phone width without requiring pinch zoom. */
+/* Homepage mobile width refinements. */
 .desk-redesigned{
   width:min(calc(100% - 28px),980px);
   max-width:980px;
@@ -742,7 +742,7 @@ button { touch-action: manipulation; }
 }
 
 
-/* v2.1.7: balanced desktop writing desk layout. */
+/* Homepage desktop layout refinements. */
 @media(min-width:1100px){
   .desk-redesigned{width:min(calc(100% - 80px),1120px);max-width:1120px;margin:clamp(48px,7vh,82px) auto 64px}
   .desk-hero{min-height:270px;padding:26px 16px 46px}
