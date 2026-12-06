@@ -9,6 +9,7 @@ export interface BaseRecord {
 }
 
 export interface Project extends BaseRecord {
+  lengthType?: 'long' | 'medium' | 'short';
   title: string;
   author: string;
   synopsis: string;

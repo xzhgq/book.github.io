@@ -353,6 +353,8 @@ export function App() {
   const [editorGeneration, setEditorGeneration] = useState(0);
   const [chapterTitle, setChapterTitle] = useState('');
   const [newProjectTitle, setNewProjectTitle] = useState('');
+  const [newProjectType, setNewProjectType] = useState<'long' | 'medium' | 'short'>('long');
+  const [inspirationIndex, setInspirationIndex] = useState(0);
   const [ready, setReady] = useState(false);
   const [worksMenuOpen, setWorksMenuOpen] = useState(false);
   const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
@@ -741,7 +743,7 @@ export function App() {
     if (!title) return;
     const timestamp = now();
     const project: Project = {
-      id: id(), title, author: '', synopsis: '', language: 'zh-Hant',
+      id: id(), title, author: '', synopsis: '', language: 'zh-Hant', lengthType: newProjectType,
       status: 'draft', createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1,
     };
     const section: StorySection = {
@@ -1309,12 +1311,37 @@ export function App() {
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></header>
       {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
-      <section className="desk" aria-labelledby="desk-title">
-        <div className="desk-intro"><p className="eyebrow">YOUR WRITING DESK</p><h1 id="desk-title">回到你的故事。</h1><p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；或從一個新想法開始。</p></div>
-        <form className="new-project" onSubmit={(event) => { event.preventDefault(); void createProject(); }}>
-          <label htmlFor="project-title">開一個新的故事</label><div className="create-row"><input id="project-title" value={newProjectTitle} onChange={(event) => setNewProjectTitle(event.target.value)} placeholder="輸入作品名稱" maxLength={100} /><button type="submit" disabled={!newProjectTitle.trim()}>建立作品</button></div>
+      <section className="desk desk-redesigned" aria-labelledby="desk-title">
+        <div className="desk-hero">
+          <p className="eyebrow">YOUR WRITING DESK <span aria-hidden="true">—</span></p>
+          <div className="hero-ornament" aria-hidden="true"><span className="hero-cloud">☁</span><span className="hero-feather">✧</span><span className="hero-glow" /></div>
+          <h1 id="desk-title">回到你的故事。</h1>
+          <p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；<br className="desktop-break" />或從一個新想法開始。</p>
+        </div>
+        <section className="creation-card type-card" aria-labelledby="type-heading">
+          <div className="creation-heading"><span className="creation-heading-icon" aria-hidden="true">▱</span><div><h2 id="type-heading">選擇作品類型</h2><p>依照你的創作需求，開始新的篇章</p></div></div>
+          <div className="type-options" role="group" aria-label="作品類型">
+            <button type="button" className={newProjectType === 'long' ? 'type-option active' : 'type-option'} aria-pressed={newProjectType === 'long'} onClick={() => setNewProjectType('long')}>
+              <span className="type-icon" aria-hidden="true">▤</span><strong>長篇</strong><small>完整故事・大篇幅</small>
+            </button>
+            <button type="button" className={newProjectType === 'medium' ? 'type-option active' : 'type-option'} aria-pressed={newProjectType === 'medium'} onClick={() => setNewProjectType('medium')}>
+              <span className="type-icon" aria-hidden="true">▣</span><strong>中篇</strong><small>完整劇情・中等篇幅</small>
+            </button>
+            <button type="button" className={newProjectType === 'short' ? 'type-option active' : 'type-option'} aria-pressed={newProjectType === 'short'} onClick={() => setNewProjectType('short')}>
+              <span className="type-icon feather-icon" aria-hidden="true">✦</span><strong>短篇</strong><small>靈感片段・簡短故事</small>
+            </button>
+          </div>
+        </section>
+        <form className="new-project creation-card" onSubmit={(event) => { event.preventDefault(); void createProject(); }}>
+          <div className="creation-heading"><span className="creation-heading-icon" aria-hidden="true">✎</span><div><h2>開始一個新的故事</h2><p>輸入作品名稱，讓靈感有個起點</p></div></div>
+          <div className="create-row"><input id="project-title" aria-label="作品名稱" value={newProjectTitle} onChange={(event) => setNewProjectTitle(event.target.value)} placeholder="✧  輸入作品名稱" maxLength={100} /><button type="submit" disabled={!newProjectTitle.trim()}><span aria-hidden="true">▣</span> 建立作品 <span className="create-arrow" aria-hidden="true">›</span></button></div>
         </form>
+        <section className="creative-nudge" aria-label="寫作靈感">
+          <div className="nudge-copy"><span className="nudge-icon" aria-hidden="true">✦</span><div><h2>靈感角落</h2><p aria-live="polite">「{['如果某天醒來，所有人都忘記了一段共同的記憶……','那封遲到了十年的信，終於在雨天抵達。','城市最安靜的角落，藏著一個不為人知的約定。','當最後一盞燈熄滅時，故事才真正開始。'][inspirationIndex]}」</p></div></div>
+          <button type="button" className="inspiration-refresh" onClick={() => setInspirationIndex((value) => (value + 1) % 4)}>換個靈感 <span aria-hidden="true">↻</span></button>
+        </section>
         {libraryNotice && <p className="library-notice" role="status">{libraryNotice}</p>}
+        <p className="desk-signoff"><span>✦</span> 寫下第一個字，讓故事開始流動 <span>✦</span></p>
       </section>
       <footer className="app-footer">作品預設保存在這台裝置。你的故事，由你掌握。</footer>
     </main>
