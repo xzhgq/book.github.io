@@ -719,6 +719,15 @@ button { touch-action: manipulation; }
   max-width:980px;
 }
 @media(max-width:720px){
+  .desk-hero .intro-copy{
+    width:100%;
+    max-width:100%;
+    margin:0;
+    text-align:left;
+    line-height:1.9;
+    text-wrap:pretty;
+  }
+  .desk-hero .intro-copy .desktop-break{display:none}
   .desk-redesigned{
     width:calc(100% - 16px);
     max-width:none;
