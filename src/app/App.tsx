@@ -448,25 +448,60 @@ export function App() {
         const book = await epubToBook(file);
         const chapters = book.chapters.map((chapter) => ({ title: chapter.title.trim() || '未命名章節', text: chapter.text.trim() })).filter((chapter) => chapter.text);
         if (!chapters.length) throw new Error('EPUB 沒有可匯入的章節正文。');
-        if (!activeProject) throw new Error('請先開啟要加入章節的作品，再匯入 EPUB。');
-        if (!window.confirm('將 EPUB「' + book.title + '」的 ' + chapters.length + ' 個章節加入目前作品「' + activeProject.title + '」；不會新增作品，也不會覆蓋現有章節。確定繼續嗎？')) return;
+        if (!activeProject) throw new Error('請先開啟要覆蓋章節的作品，再匯入 EPUB。');
+        if (!window.confirm('將 EPUB「' + book.title + '」依章節順序匯入目前作品「' + activeProject.title + '」：已有的同順位章節會被覆蓋，缺少的章節會新增；多出的原有章節會保留。確定繼續嗎？')) return;
         const timestamp = now();
-        const existingSections = await database.sections.where('projectId').equals(activeProject.id).toArray();
-        const lastSortNumber = existingSections.reduce((maximum, section) => {
-          const value = Number.parseInt(section.sortKey, 10);
-          return Number.isFinite(value) ? Math.max(maximum, value) : maximum;
-        }, 0);
-        const importedSections: StorySection[] = chapters.map((chapter, index) => ({ id: id(), projectId: activeProject.id, parentId: null, kind: 'chapter', title: chapter.title, sortKey: String(lastSortNumber + index + 1).padStart(6, '0'), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
-        const documents: ManuscriptDocument[] = importedSections.map((section, index) => ({ id: id(), sectionId: section.id, revision: 0, editorState: '', plainText: chapters[index].text, wordCount: countWords(chapters[index].text), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
+        const existingSections = (await database.sections.where('projectId').equals(activeProject.id).sortBy('sortKey')).filter((section) => !section.deletedAt && section.kind === 'chapter' && !section.parentId);
+        const sectionsToAdd: StorySection[] = [];
+        const documentsToAdd: ManuscriptDocument[] = [];
+        const documentsToUpdate: ManuscriptDocument[] = [];
+        for (let index = 0; index < chapters.length; index += 1) {
+          const chapter = chapters[index];
+          const existing = existingSections[index];
+          if (existing) {
+            const currentDocument = await database.documents.where('sectionId').equals(existing.id).first();
+            const updatedSection: StorySection = { ...existing, title: chapter.title, updatedAt: timestamp };
+            const updatedDocument: ManuscriptDocument = currentDocument
+              ? { ...currentDocument, plainText: chapter.text, editorState: '', wordCount: countWords(chapter.text), revision: currentDocument.revision + 1, updatedAt: timestamp }
+              : { id: id(), sectionId: existing.id, revision: 0, editorState: '', plainText: chapter.text, wordCount: countWords(chapter.text), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
+            sectionsToAdd.push(updatedSection);
+            if (currentDocument) documentsToUpdate.push(updatedDocument);
+            else documentsToAdd.push(updatedDocument);
+          } else {
+            const lastSortNumber = existingSections.reduce((maximum, section) => {
+              const value = Number.parseInt(section.sortKey, 10);
+              return Number.isFinite(value) ? Math.max(maximum, value) : maximum;
+            }, 0);
+            const section: StorySection = { id: id(), projectId: activeProject.id, parentId: null, kind: 'chapter', title: chapter.title, sortKey: String(lastSortNumber + index - existingSections.length + 1).padStart(6, '0'), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
+            sectionsToAdd.push(section);
+            documentsToAdd.push({ id: id(), sectionId: section.id, revision: 0, editorState: '', plainText: chapter.text, wordCount: countWords(chapter.text), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 });
+          }
+        }
         await database.transaction('rw', [database.projects, database.sections, database.documents], async () => {
-          await database.sections.bulkAdd(importedSections);
-          await database.documents.bulkAdd(documents);
+          for (const section of sectionsToAdd) {
+            if (existingSections.some((item) => item.id === section.id)) await database.sections.put(section);
+            else await database.sections.add(section);
+          }
+          if (documentsToUpdate.length) await database.documents.bulkPut(documentsToUpdate);
+          if (documentsToAdd.length) await database.documents.bulkAdd(documentsToAdd);
           await database.projects.update(activeProject.id, { updatedAt: timestamp });
         });
-        setSections((current) => [...current, ...importedSections]);
+        const refreshedSections = await database.sections.where('projectId').equals(activeProject.id).sortBy('sortKey');
+        const liveSections = refreshedSections.filter((section) => !section.deletedAt);
+        setSections(liveSections);
         setActiveProject((current) => current ? { ...current, updatedAt: timestamp } : current);
+        const activeUpdatedSection = liveSections.find((section) => section.id === activeSection?.id);
+        const activeUpdatedDocument = activeUpdatedSection ? await database.documents.where('sectionId').equals(activeUpdatedSection.id).first() : undefined;
+        if (activeUpdatedSection && activeUpdatedDocument) {
+          setActiveSection(activeUpdatedSection);
+          latestDocument.current = activeUpdatedDocument;
+          setDocument(activeUpdatedDocument);
+          setDraft(activeUpdatedDocument.plainText);
+          setDraftEditorState(activeUpdatedDocument.editorState);
+          replaceManuscriptText(activeUpdatedDocument.plainText);
+        }
         await refreshProjects();
-        setMessage(file.name + ' 已加入目前作品「' + activeProject.title + '」，新增 ' + chapters.length + ' 個章節。');
+        setMessage(file.name + ' 已依章節順序匯入目前作品：覆蓋 ' + Math.min(chapters.length, existingSections.length) + ' 個章節，新增 ' + Math.max(0, chapters.length - existingSections.length) + ' 個章節。');
         return;
       }
       if (extension !== 'txt') throw new Error('目前支援 TXT 與 EPUB 檔案匯入。');
