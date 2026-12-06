@@ -740,3 +740,31 @@ button { touch-action: manipulation; }
   .type-options{gap:5px}
   .type-option{padding-inline:2px}
 }
+
+
+/* v2.1.7: balanced desktop writing desk layout. */
+@media(min-width:1100px){
+  .desk-redesigned{width:min(calc(100% - 80px),1120px);max-width:1120px;margin:clamp(48px,7vh,82px) auto 64px}
+  .desk-hero{min-height:270px;padding:26px 16px 46px}
+  .desk-hero h1{margin:30px 0 18px;font-size:clamp(54px,5vw,68px)}
+  .desk-hero .intro-copy{max-width:740px;font-size:18px;line-height:2}
+  .hero-ornament{right:6%;top:0;transform:scale(1.12);transform-origin:top right}
+  .creation-card,.new-project.creation-card{margin-top:22px;padding:30px 34px;border-radius:28px}
+  .creation-heading{gap:16px;margin-bottom:22px}
+  .creation-heading h2,.nudge-copy h2{font-size:20px}
+  .creation-heading p{font-size:14px}
+  .type-options{gap:16px}
+  .type-option{min-height:168px;padding:22px 16px;gap:10px;border-radius:22px}
+  .type-option .type-icon{font-size:36px}
+  .type-option strong{font-size:20px}
+  .type-option small{font-size:13px}
+  .new-project.creation-card .create-row{gap:16px}
+  .new-project.creation-card input{min-height:64px;padding-inline:20px;font-size:17px}
+  .new-project.creation-card .create-row button{min-width:220px;min-height:64px;font-size:16px}
+  .creative-nudge{margin-top:22px;padding:22px 26px;border-radius:24px}
+  .nudge-copy{gap:16px}
+  .nudge-icon{width:42px;height:42px;flex-basis:42px;font-size:24px}
+  .nudge-copy p{font-size:14px}
+  .inspiration-refresh{min-height:44px;padding-inline:18px;font-size:14px}
+  .desk-signoff{margin-top:42px;font-size:13px}
+}

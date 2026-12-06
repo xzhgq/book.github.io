@@ -292,6 +292,11 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <ul><li><strong>首頁手機版版面：</strong>加寬首頁內容與創作卡片，縮小左右留白，讓畫面更充分利用手機可視寬度，減少需要手動縮放才能閱讀或操作的情況。</li><li><strong>手機排版適配：</strong>調整窄螢幕卡片內距、作品類型選項與建立作品按鈕的寬度，改善文字擁擠及換行不自然的問題；保留瀏覽器原生縮放能力，以維持無障礙閱讀。</li></ul>
           </section>
           <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.7</span></div>
+            <p className="about-update-date">2026 年 12 月 6 日｜v2.1.7</p>
+            <ul><li><strong>電腦版首頁版面：</strong>加寬桌面內容區，改善大螢幕上內容集中、兩側留白過多的比例。</li><li><strong>桌面視覺層次：</strong>放大首頁主標題、卡片內距與作品類型選項，讓建立作品和靈感區在寬螢幕上更清楚、更好操作；手機版維持原有響應式配置。</li></ul>
+          </section>
+          <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.5</span></div>
             <p className="about-update-date">2026 年 12 月 6 日｜v2.1.5</p>
             <ul><li><strong>檔案匯入整合：</strong>TXT 與 EPUB 共用同一個檔案選取入口；TXT 匯入目前章節，EPUB 將章節依序匯入目前開啟的作品，不另建作品。</li><li><strong>EPUB 章節更新：</strong>重複匯入時依章節順序覆蓋既有章節；不足的章節才新增，原有多出的章節保留，避免每次匯入都重複增加章節。</li><li><strong>EPUB 匯出：</strong>恢復整本作品 EPUB 匯出，匯出按鈕排在匯入入口之後的第二個位置。</li><li><strong>備份還原：</strong>JSON 支援單本作品與整庫備份還原；還原時建立新的作品副本，不覆蓋原有作品，並與 EPUB 章節匯入功能區分。</li><li><strong>寫作排版設定：</strong>新增可調整行距與段落間距的設定，支援各作品分別保存；預設行距調整為 1.80 倍、段落間距 0.60 em。</li><li><strong>手機自動換行行距修正：</strong>將行距設定明確套用至 Lexical 編輯器內的段落文字，讓同一段文字在手機窄螢幕自動折行時，也能依設定拉開每一行的距離，不必手動按 Enter。</li></ul>
