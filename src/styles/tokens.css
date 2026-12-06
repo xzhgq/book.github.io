@@ -782,3 +782,10 @@ button { touch-action: manipulation; }
 .speech-voice-picker button{min-height:38px;min-width:76px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px}
 .speech-voice-picker button.selected{border-color:var(--accent-strong);background:var(--accent-strong);color:#fff}
 .speech-voice-picker button:focus-visible,.speech-hint-close:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+
+
+/* Speech prompt and voice preview action. */
+.speech-hint{align-items:center;flex-wrap:wrap}
+.speech-hint-listen{flex:0 0 auto;min-height:36px;padding:0 13px;border:1px solid var(--accent-strong);border-radius:9px;background:var(--accent-strong);color:#fff;font-size:12px;font-weight:600}
+.speech-preview-button{margin-left:auto;border-color:var(--accent-strong)!important;color:var(--accent-strong)!important;background:transparent!important}
+.speech-preview-button:disabled{opacity:.45}

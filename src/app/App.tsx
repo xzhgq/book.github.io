@@ -393,6 +393,8 @@ export function App() {
   const speechQueueRef = useRef<string[]>([]);
   const speechIndexRef = useRef(0);
   const speechPausedRef = useRef(false);
+  const speechOffsetRef = useRef(0);
+  const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const [aiEndpoint, setAiEndpoint] = useState('https://vexa-ai.pages.dev/chat');
   const [aiApiKey, setAiApiKey] = useState('');
   const [aiModel, setAiModel] = useState('vexa');
@@ -1041,28 +1043,43 @@ export function App() {
     }
     setToolPanel(name);
   }
+  function getSelectedSpeechVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    const genderPattern = speechGender === 'female' ? /female|woman|girl|女|hsiao.?chen|xiaoxiao|ting.?ting/i : /male|man|boy|男|yun.?jhe|yunxi|kangkang/i;
+    return voices.find((voice) => /^zh-TW/i.test(voice.lang) && genderPattern.test(voice.name))
+      ?? voices.find((voice) => /^zh/i.test(voice.lang) && genderPattern.test(voice.name))
+      ?? voices.find((voice) => /^zh-TW/i.test(voice.lang))
+      ?? voices.find((voice) => /^zh/i.test(voice.lang));
+  }
   function speakNextSpeechChunk() {
     if (speechPausedRef.current) return;
     const chunk = speechQueueRef.current[speechIndexRef.current];
-    if (!chunk) { setSpeechStatus('idle'); return; }
+    if (!chunk) {
+      speechUtteranceRef.current = null;
+      setSpeechStatus('idle');
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(chunk);
+    speechUtteranceRef.current = utterance;
     utterance.lang = 'zh-TW';
     utterance.rate = speechRate;
-    const voices = window.speechSynthesis.getVoices();
-    const genderPattern = speechGender === 'female' ? /female|woman|girl|女|hsiao.?chen|xiaoxiao|ting.?ting/i : /male|man|boy|男|yun.?jhe|yunxi|kangkang/i;
-    const matched = voices.find((voice) => /^zh-TW/i.test(voice.lang) && genderPattern.test(voice.name))
-      ?? voices.find((voice) => /^zh/i.test(voice.lang) && genderPattern.test(voice.name));
-    const preferred = matched ?? voices.find((voice) => /^zh-TW/i.test(voice.lang));
-    if (preferred) utterance.voice = preferred;
+    const voice = getSelectedSpeechVoice();
+    if (voice) utterance.voice = voice;
+    utterance.onboundary = (event) => {
+      if (event.name === 'word' || event.name === 'sentence') speechOffsetRef.current = event.charIndex;
+    };
     utterance.onstart = () => setSpeechStatus('speaking');
     utterance.onend = () => {
       if (speechPausedRef.current) return;
       speechIndexRef.current += 1;
+      speechOffsetRef.current = 0;
+      speechUtteranceRef.current = null;
       speakNextSpeechChunk();
     };
     utterance.onerror = (event) => {
       if (event.error === 'canceled' || event.error === 'interrupted') return;
       speechPausedRef.current = false;
+      speechUtteranceRef.current = null;
       setSpeechStatus('idle');
       setMessage('語音朗讀中斷，請重新點擊朗讀。');
     };
@@ -1075,7 +1092,8 @@ export function App() {
     }
     window.speechSynthesis.cancel();
     speechPausedRef.current = false;
-    const sentences = draft.match(/[^。！？.!?\\n]+[。！？.!?\\n]*/g) ?? [draft];
+    speechOffsetRef.current = 0;
+    const sentences = draft.match(/[^。！？.!?\n]+[。！？.!?\n]*/g) ?? [draft];
     speechQueueRef.current = sentences.flatMap((sentence) => {
       const chars = Array.from(sentence.trim());
       const parts: string[] = [];
@@ -1090,20 +1108,41 @@ export function App() {
   }
   function toggleSpeechPause() {
     if (speechStatus === 'paused') {
+      const current = speechQueueRef.current[speechIndexRef.current] ?? '';
+      const remaining = Array.from(current).slice(speechOffsetRef.current).join('').trim();
+      if (remaining) speechQueueRef.current[speechIndexRef.current] = remaining;
+      else { speechIndexRef.current += 1; }
+      speechOffsetRef.current = 0;
       speechPausedRef.current = false;
-      window.speechSynthesis.resume();
-      if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) speakNextSpeechChunk();
-      setSpeechStatus('speaking');
+      window.speechSynthesis.cancel();
+      speakNextSpeechChunk();
     } else if (speechStatus === 'speaking') {
       speechPausedRef.current = true;
-      window.speechSynthesis.pause();
+      const current = speechQueueRef.current[speechIndexRef.current] ?? '';
+      if (speechOffsetRef.current > 0) {
+        speechQueueRef.current[speechIndexRef.current] = Array.from(current).slice(0, speechOffsetRef.current).join('');
+      }
+      window.speechSynthesis.cancel();
+      speechUtteranceRef.current = null;
       setSpeechStatus('paused');
     }
+  }
+  function previewSpeechVoice() {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const preview = new SpeechSynthesisUtterance('你好，歡迎使用雲朵手稿，現在播放語音試聽。');
+    preview.lang = 'zh-TW';
+    preview.rate = speechRate;
+    const voice = getSelectedSpeechVoice();
+    if (voice) preview.voice = voice;
+    window.speechSynthesis.speak(preview);
   }
   function stopSpeech() {
     speechPausedRef.current = false;
     speechQueueRef.current = [];
     speechIndexRef.current = 0;
+    speechOffsetRef.current = 0;
+    speechUtteranceRef.current = null;
     window.speechSynthesis?.cancel();
     setSpeechStatus('idle');
   }
@@ -1313,10 +1352,10 @@ export function App() {
               <small>開啟後，寫作頁每隔指定時間會顯示休息提醒。</small>
             </div>}
             {toolPanel === 'speech-settings' && <div className="tool-content speech-settings-content">
-              {speechHintVisible && <div className="speech-hint" role="note"><span>點擊「朗讀目前章節」即可聆聽；朗讀時可暫停、繼續或停止。</span><button type="button" className="speech-hint-close" aria-label="關閉提示" onClick={() => setSpeechHintVisible(false)}>×</button></div>}
+              {speechHintVisible && <div className="speech-hint" role="note"><span>想聽小說嗎？點擊下方「點擊聆聽」即可開始播放，也可以隨時關閉提示。</span><button type="button" className="speech-hint-listen" onClick={startSpeech}>點擊聆聽</button><button type="button" className="speech-hint-close" aria-label="關閉提示" onClick={() => setSpeechHintVisible(false)}>×</button></div>}
               <label>朗讀速度：{speechRate.toFixed(1)} 倍</label><input type="range" min="0.8" max="1.5" step="0.1" value={speechRate} onChange={(event) => { const rate = Number(event.target.value); setSpeechRate(rate); saveToolPreference('speech-rate', rate); }} />
               <div className="settings-grid"><button onClick={startSpeech}>朗讀目前章節</button><button onClick={toggleSpeechPause} disabled={speechStatus === 'idle'}>{speechStatus === 'paused' ? '繼續朗讀' : '暫停朗讀'}</button><button onClick={stopSpeech} disabled={speechStatus === 'idle'}>停止朗讀</button></div>
-              <div className="speech-voice-picker" role="group" aria-label="選擇朗讀聲音"><span>朗讀聲音</span><button type="button" className={speechGender === 'female' ? 'selected' : ''} aria-pressed={speechGender === 'female'} onClick={() => setSpeechGender('female')}>女聲</button><button type="button" className={speechGender === 'male' ? 'selected' : ''} aria-pressed={speechGender === 'male'} onClick={() => setSpeechGender('male')}>男聲</button></div>
+              <div className="speech-voice-picker" role="group" aria-label="選擇朗讀聲音"><span>朗讀聲音</span><button type="button" className={speechGender === 'female' ? 'selected' : ''} aria-pressed={speechGender === 'female'} onClick={() => setSpeechGender('female')}>女聲</button><button type="button" className={speechGender === 'male' ? 'selected' : ''} aria-pressed={speechGender === 'male'} onClick={() => setSpeechGender('male')}>男聲</button><button type="button" className="speech-preview-button" onClick={previewSpeechVoice} disabled={speechStatus !== 'idle'}>試聽聲音</button></div>
               <small>使用裝置／瀏覽器提供的語音，不會上傳章節文字。男女聲選項會依可用語音名稱嘗試配對；若裝置沒有相應聲音，會使用可用的繁體中文語音。</small>
               <small>{speechVoices.length ? `目前偵測到 ${speechVoices.length} 種語音。` : '正在偵測裝置可用語音；語音清單可能需要稍候載入。'}</small>
             </div>}
