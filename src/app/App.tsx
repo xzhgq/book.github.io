@@ -132,7 +132,7 @@ async function epubToBook(file: File): Promise<{ title: string; chapters: Array<
     const mediaType = item.getAttribute('media-type') ?? '';
     const properties = item.getAttribute('properties') ?? '';
     if ((mediaType === 'application/xhtml+xml' || mediaType === 'text/html') &&
-        !properties.split(/\\s+/).includes('nav') && !orderedItems.includes(item)) {
+        !properties.split(/\s+/).includes('nav') && !orderedItems.includes(item)) {
       orderedItems.push(item);
     }
   }
@@ -153,7 +153,7 @@ async function epubToBook(file: File): Promise<{ title: string; chapters: Array<
   }
   if (!chapters.length) {
     const contentFiles = Array.from(entries.entries()).filter(([path, content]) =>
-      /\\.(xhtml|html|htm)$/i.test(path) && /<body[\\s>]/i.test(content)
+      /\.(xhtml|html|htm)$/i.test(path) && /<body[\s>]/i.test(content)
     );
     for (const [, html] of contentFiles) {
       const doc = new DOMParser().parseFromString(html, 'text/html');
