@@ -47,10 +47,19 @@ function createStoredZip(files: Array<{ name: string; content: string }>): Blob 
 function htmlDocumentToText(source: string): string {
   const parsed = new DOMParser().parseFromString(source, 'text/html');
   parsed.querySelectorAll('script,style,head,nav,footer').forEach((node) => node.remove());
-  const blocks = Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,div'))
-    .filter((node) => !Array.from(node.children).some((child) => child.matches('p,h1,h2,h3,h4,li,blockquote,pre,div')));
-  const text = blocks.map((node) => (node.textContent ?? '').trim()).filter(Boolean).join('\n');
-  return text || (parsed.body.textContent ?? '');
+  const blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,div';
+  const blocks = Array.from(parsed.body.querySelectorAll(blockSelector))
+    .filter((node) => !Array.from(node.children).some((child) => child.matches(blockSelector)));
+  const extractBlock = (node: Element) => {
+    const copy = node.cloneNode(true) as Element;
+    copy.querySelectorAll('br').forEach((br) => br.replaceWith('\n\n'));
+    return (copy.textContent ?? '').replace(/[\\t\\u00A0\\u3000]+/g, ' ').trim();
+  };
+  const text = blocks.map(extractBlock).filter(Boolean).join('\n\n');
+  if (text) return text;
+  const body = parsed.body.cloneNode(true) as HTMLElement;
+  body.querySelectorAll('br').forEach((br) => br.replaceWith('\n\n'));
+  return body.textContent ?? '';
 }
 
 
