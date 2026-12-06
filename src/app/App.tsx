@@ -1118,7 +1118,6 @@ export function App() {
       speakNextSpeechChunk();
     } else if (speechStatus === 'speaking') {
       speechPausedRef.current = true;
-      const current = speechQueueRef.current[speechIndexRef.current] ?? '';
       window.speechSynthesis.cancel();
       speechUtteranceRef.current = null;
       setSpeechStatus('paused');
