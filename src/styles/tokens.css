@@ -709,3 +709,34 @@ button { touch-action: manipulation; }
  .nudge-copy p{max-width:185px}
 }
 @media(prefers-reduced-motion:reduce){.type-option{transition:none}}
+
+
+/* v2.1.6: use more of the available phone width without requiring pinch zoom. */
+.desk-redesigned{
+  width:min(calc(100% - 28px),980px);
+  max-width:980px;
+}
+@media(max-width:720px){
+  .desk-redesigned{
+    width:calc(100% - 16px);
+    max-width:none;
+    margin:22px auto 24px;
+  }
+  .desk-hero{padding-inline:4px}
+  .creation-card,.new-project.creation-card{
+    padding:18px 14px;
+  }
+  .type-options{gap:7px}
+  .type-option{padding-inline:4px}
+  .new-project.creation-card .create-row input,
+  .new-project.creation-card .create-row button{
+    width:100%;
+  }
+  .creative-nudge{padding-inline:13px}
+}
+@media(max-width:380px){
+  .desk-redesigned{width:calc(100% - 12px)}
+  .creation-card,.new-project.creation-card{padding-inline:12px}
+  .type-options{gap:5px}
+  .type-option{padding-inline:2px}
+}
