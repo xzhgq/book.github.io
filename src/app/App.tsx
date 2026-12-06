@@ -1109,7 +1109,7 @@ export function App() {
   function toggleSpeechPause() {
     if (speechStatus === 'paused') {
       const current = speechQueueRef.current[speechIndexRef.current] ?? '';
-      const remaining = Array.from(current).slice(speechOffsetRef.current).join('').trim();
+      const remaining = current.slice(speechOffsetRef.current).trim();
       if (remaining) speechQueueRef.current[speechIndexRef.current] = remaining;
       else { speechIndexRef.current += 1; }
       speechOffsetRef.current = 0;
@@ -1119,9 +1119,6 @@ export function App() {
     } else if (speechStatus === 'speaking') {
       speechPausedRef.current = true;
       const current = speechQueueRef.current[speechIndexRef.current] ?? '';
-      if (speechOffsetRef.current > 0) {
-        speechQueueRef.current[speechIndexRef.current] = Array.from(current).slice(0, speechOffsetRef.current).join('');
-      }
       window.speechSynthesis.cancel();
       speechUtteranceRef.current = null;
       setSpeechStatus('paused');
