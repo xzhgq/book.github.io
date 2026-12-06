@@ -291,7 +291,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.5</span></div>
             <p className="about-update-date">2026 年 12 月 6 日｜v2.1.5</p>
-            <ul><li><strong>語音朗讀調整：</strong>將女聲與男聲選擇按鈕移至暫停／停止朗讀按鈕旁的空位；移除提示視窗內的「點擊聆聽」按鈕，保留提示文字與關閉功能，並提供聲音試聽。</li><li><strong>語音控制改善：</strong>調整暫停與繼續的朗讀位置處理，改善手機瀏覽器暫停延遲或失效的情況。</li><li><strong>檔案匯入整合：</strong>TXT 與 EPUB 共用同一個檔案選取入口；TXT 匯入目前章節，EPUB 將章節依序匯入目前開啟的作品，不另建作品。</li><li><strong>EPUB 章節更新：</strong>重複匯入時依章節順序覆蓋既有章節；不足的章節才新增，原有多出的章節保留，避免每次匯入都重複增加章節。</li><li><strong>EPUB 匯出：</strong>恢復整本作品 EPUB 匯出，匯出按鈕排在匯入入口之後的第二個位置。</li><li><strong>備份還原：</strong>JSON 支援單本作品與整庫備份還原；還原時建立新的作品副本，不覆蓋原有作品，並與 EPUB 章節匯入功能區分。</li><li><strong>寫作排版設定：</strong>新增可調整行距與段落間距的設定，支援各作品分別保存；預設行距調整為 1.80 倍、段落間距 0.60 em。</li><li><strong>手機自動換行行距修正：</strong>將行距設定明確套用至 Lexical 編輯器內的段落文字，讓同一段文字在手機窄螢幕自動折行時，也能依設定拉開每一行的距離，不必手動按 Enter。</li><li><strong>首頁作品篇幅選擇：</strong>建立作品前可選擇長篇、中篇或短篇，清楚標示作品篇幅。</li><li><strong>手機首頁版面：</strong>加寬首頁與創作卡片，縮小左右留白，改善窄螢幕上的擁擠與換行。</li><li><strong>電腦版首頁版面：</strong>加寬桌面內容區並放大主標題、作品類型卡片與建立作品操作區，改善大螢幕留白過多的比例。</li><li><strong>手機端頁面縮放與版面鎖定：</strong>除 viewport 比例限制外，補上觸控手勢鎖定；保留正常上下／左右滑動與編輯操作，避免捏合縮放造成頁面偏移及右側空白。</li></ul>
+            <ul><li><strong>語音朗讀調整：</strong>將女聲與男聲選擇按鈕移至暫停／停止朗讀按鈕旁的空位；移除提示視窗內的「點擊聆聽」按鈕，保留提示文字與關閉功能，並提供聲音試聽。</li><li><strong>語音控制改善：</strong>調整暫停與繼續的朗讀位置處理，改善手機瀏覽器暫停延遲或失效的情況。</li><li><strong>檔案匯入整合：</strong>TXT 與 EPUB 共用同一個檔案選取入口；TXT 匯入目前章節，EPUB 將章節依序匯入目前開啟的作品，不另建作品。</li><li><strong>EPUB 章節更新：</strong>重複匯入時依章節順序覆蓋既有章節；不足的章節才新增，原有多出的章節保留，避免每次匯入都重複增加章節。</li><li><strong>EPUB 匯出：</strong>恢復整本作品 EPUB 匯出，匯出按鈕排在匯入入口之後的第二個位置。</li><li><strong>備份還原：</strong>JSON 支援單本作品與整庫備份還原；還原時建立新的作品副本，不覆蓋原有作品，並與 EPUB 章節匯入功能區分。</li><li><strong>寫作排版設定：</strong>新增可調整行距與段落間距的設定，支援各作品分別保存；預設行距調整為 1.80 倍、段落間距 0.70 em。</li><li><strong>手機自動換行行距修正：</strong>將行距設定明確套用至 Lexical 編輯器內的段落文字，讓同一段文字在手機窄螢幕自動折行時，也能依設定拉開每一行的距離，不必手動按 Enter。</li><li><strong>首頁作品篇幅選擇：</strong>建立作品前可選擇長篇、中篇或短篇，清楚標示作品篇幅。</li><li><strong>手機首頁版面：</strong>加寬首頁與創作卡片，縮小左右留白，改善窄螢幕上的擁擠與換行。</li><li><strong>電腦版首頁版面：</strong>加寬桌面內容區並放大主標題、作品類型卡片與建立作品操作區，改善大螢幕留白過多的比例。</li><li><strong>手機端頁面縮放與版面鎖定：</strong>除 viewport 比例限制外，補上觸控手勢鎖定；保留正常上下／左右滑動與編輯操作，避免捏合縮放造成頁面偏移及右側空白。</li></ul>
           </section>
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.4</span></div>
@@ -367,7 +367,7 @@ export function App() {
   const [fontFamily, setFontFamily] = useState('inherit');
   const [fontSize, setFontSize] = useState(17);
   const [lineHeight, setLineHeight] = useState(1.8);
-  const [paragraphSpacing, setParagraphSpacing] = useState(0.6);
+  const [paragraphSpacing, setParagraphSpacing] = useState(0.7);
   const [dailyGoal, setDailyGoal] = useState(1000);
   const [dailyBaseline, setDailyBaseline] = useState(0);
   const [outlineText, setOutlineText] = useState('');
@@ -810,7 +810,7 @@ export function App() {
     setFontSize(Number.isFinite(savedFont?.fontSize) ? Math.min(28, Math.max(14, Number(savedFont?.fontSize))) : 17);
     const savedSpacing = JSON.parse(window.localStorage.getItem(`cloud-manuscript:${project.id}:spacing`) || 'null') as { lineHeight?: number; paragraphSpacing?: number } | null;
     setLineHeight(Number.isFinite(savedSpacing?.lineHeight) ? Math.min(2.2, Math.max(1.3, Number(savedSpacing?.lineHeight))) : 1.8);
-    setParagraphSpacing(Number.isFinite(savedSpacing?.paragraphSpacing) ? Math.min(1.5, Math.max(0, Number(savedSpacing?.paragraphSpacing))) : 0.6);
+    setParagraphSpacing(Number.isFinite(savedSpacing?.paragraphSpacing) ? Math.min(1.5, Math.max(0, Number(savedSpacing?.paragraphSpacing))) : 0.7);
     setActiveProject(project);
     setSections(liveSections.length ? liveSections : [selected]);
     setActiveSection(selected);
@@ -1026,8 +1026,8 @@ export function App() {
     }
     if (name === 'spacing') {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('spacing')) || 'null') as { lineHeight?: number; paragraphSpacing?: number } | null;
-      setLineHeight(Number.isFinite(saved?.lineHeight) ? Number(saved?.lineHeight) : 1.65);
-      setParagraphSpacing(Number.isFinite(saved?.paragraphSpacing) ? Number(saved?.paragraphSpacing) : 0.55);
+      setLineHeight(Number.isFinite(saved?.lineHeight) ? Number(saved?.lineHeight) : 1.8);
+      setParagraphSpacing(Number.isFinite(saved?.paragraphSpacing) ? Number(saved?.paragraphSpacing) : 0.7);
     }
     if (name === 'ai') {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('ai-config')) || 'null') as { endpoint?: string; apiKey?: string; model?: string; prompt?: string; outputLimit?: number } | null;
@@ -1376,7 +1376,7 @@ export function App() {
               <input type="range" min="1.3" max="2.2" step="0.05" value={lineHeight} onChange={(event) => { const next = Number(event.target.value); setLineHeight(next); saveToolPreference('spacing', {lineHeight:next,paragraphSpacing}); }} />
               <label>段落間距：{paragraphSpacing.toFixed(2)} em</label>
               <input type="range" min="0" max="1.5" step="0.05" value={paragraphSpacing} onChange={(event) => { const next = Number(event.target.value); setParagraphSpacing(next); saveToolPreference('spacing', {lineHeight,paragraphSpacing:next}); }} />
-              <div className="tool-actions"><button onClick={() => { setLineHeight(1.8); setParagraphSpacing(0.6); saveToolPreference('spacing', {lineHeight:1.8,paragraphSpacing:0.6}); }}>恢復預設</button><button onClick={() => setToolPanel(null)}>完成</button></div>
+              <div className="tool-actions"><button onClick={() => { setLineHeight(1.8); setParagraphSpacing(0.7); saveToolPreference('spacing', {lineHeight:1.8,paragraphSpacing:0.7}); }}>恢復預設</button><button onClick={() => setToolPanel(null)}>完成</button></div>
               <small>設定會依作品分別保存，手機與電腦使用同一瀏覽器時會沿用相同設定。</small>
             </div>}
             {toolPanel === 'font' && <div className="tool-content"><div className="font-format-group"><strong>文字格式</strong><div className="font-format-tools"><button type="button" className="font-format-button" aria-label="套用粗體" title="粗體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('bold')}><strong>B</strong></button><button type="button" className="font-format-button" aria-label="套用斜體" title="斜體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('italic')}><em>I</em></button><button type="button" className="font-format-button" aria-label="套用底線" title="底線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('underline')}><u>U</u></button><button type="button" className="font-format-button" aria-label="套用刪除線" title="刪除線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('strikethrough')}><s>S</s></button></div></div><label>字型</label><select value={fontFamily} onChange={(event) => { const next = event.target.value; setFontFamily(next); saveToolPreference('font', {fontFamily:next,fontSize}); }}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => { const next = Number(event.target.value); setFontSize(next); saveToolPreference('font', {fontFamily,fontSize:next}); }} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
