@@ -772,6 +772,18 @@ button { touch-action: manipulation; }
 }
 
 
+/* Mobile viewport lock: prevent page pinch-zoom while preserving native panning. */
+@media (max-width: 720px) {
+  html, body, #root, .app-shell, .writing-app {
+    width: 100%;
+    max-width: 100%;
+    touch-action: pan-x pan-y;
+  }
+  body, #root, .app-shell, .writing-app {
+    overflow-x: clip;
+  }
+}
+
 /* Speech reader controls: dismissible hint and voice selection. */
 .speech-settings-content{gap:12px}
 .speech-hint{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--muted);font-size:12px;line-height:1.65}
