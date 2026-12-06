@@ -345,6 +345,8 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 .about-tabs{display:flex;gap:8px;padding:12px 22px 0;border-bottom:1px solid var(--line);background:var(--surface)}
 .about-tabs button{padding:9px 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .about-tabs button.active{border-bottom-color:var(--accent-strong);color:var(--ink);font-weight:700}
+.about-tabs .about-feedback-link{display:inline-flex;align-items:center;margin-left:auto;padding:9px 13px;border:1px solid var(--accent-strong);border-radius:10px;background:var(--accent-strong);color:#fff;font:inherit;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}
+.about-tabs .about-feedback-link:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media(max-width:560px){.app-header{gap:6px}.app-header .header-info-link{padding:6px 7px;font-size:10px}.writing-actions{gap:5px}.writing-actions .header-info-link{font-size:10px;padding:5px 6px}.about-tabs{padding-inline:16px}}
 
 

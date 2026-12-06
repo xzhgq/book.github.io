@@ -200,6 +200,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <nav className="about-tabs" aria-label="關於資訊">
           <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
           <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
+          <a className="about-feedback-link" href="https://github.com/xzhgq/booktw.com">反饋／聯絡我們</a>
         </nav>
         {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
@@ -265,13 +266,14 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。</p>
             <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在分享或備份作品前確認內容及資料的安全性。</p>
             <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
-            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請透過下方 Discord 社群聯絡。若日後提供正式客服信箱，將於此頁更新。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請前往公開回饋站「反饋／聯絡我們」頁面留言。請勿提交私人作品內容、密碼或其他敏感資料。</p>
             <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
           </section>
           <section className="about-section">
             <h3>🗺️ 八、聯絡與交流</h3>
-            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎加入社群與我們交流。</p>
-            <p><strong>Discord 社群：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://discord.gg/FT8tXwNtxR</a></p>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎透過公開回饋站與我們聯絡。</p>
+            <p><strong>公開回饋站：</strong><br/><a href="https://github.com/xzhgq/booktw.com" target="_blank" rel="noreferrer">https://github.com/xzhgq/booktw.com</a></p>
+            <p><strong>回饋說明：</strong><br/><a href="https://github.com/xzhgq/booktw.com#如何提供回饋" target="_blank" rel="noreferrer">查看 README.md 反饋方式</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></p>
             <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
           </section>
@@ -326,7 +328,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
         </div>}
         <footer className="about-footer">
-          <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
+          <a href="https://github.com/xzhgq/booktw.com" target="_blank" rel="noreferrer">反饋／聯絡我們</a>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
         </footer>
       </section>
