@@ -101,30 +101,70 @@ async function epubToBook(file: File): Promise<{ title: string; chapters: Array<
   const container = entries.get('META-INF/container.xml');
   if (!container) throw new Error('EPUB 缺少 container.xml，檔案不是有效 EPUB。');
   const containerDoc = new DOMParser().parseFromString(container, 'application/xml');
-  const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
+  const opfPath = containerDoc.getElementsByTagNameNS('*', 'rootfile')[0]?.getAttribute('full-path');
   if (!opfPath) throw new Error('EPUB 找不到書籍目錄。');
   const opf = entries.get(opfPath);
   if (!opf) throw new Error('EPUB 書籍目錄檔遺失。');
   const opfDoc = new DOMParser().parseFromString(opf, 'application/xml');
+  if (opfDoc.getElementsByTagName('parsererror').length) throw new Error('EPUB 書籍目錄格式無法解析。');
   const title = opfDoc.getElementsByTagNameNS('*', 'title')[0]?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
   const base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
-  const manifest = new Map(Array.from(opfDoc.getElementsByTagNameNS('*', 'item')).map((item) => [item.getAttribute('id') ?? '', item.getAttribute('href') ?? '']));
+  const manifestItems = Array.from(opfDoc.getElementsByTagNameNS('*', 'item'));
+  const manifest = new Map(manifestItems.map((item) => [item.getAttribute('id') ?? '', item]));
+  const resolveEntryPath = (href: string) => {
+    const cleanHref = href.split(/[?#]/, 1)[0].replace(/\\/g, '/');
+    const parts = (base + cleanHref).split('/').reduce<string[]>((result, segment) => {
+      let decoded = segment;
+      try { decoded = decodeURIComponent(segment); } catch { /* keep the original path segment */ }
+      if (decoded === '..') result.pop();
+      else if (decoded !== '.' && decoded) result.push(decoded);
+      return result;
+    }, []);
+    return parts.join('/');
+  };
+  const orderedItems: Element[] = [];
+  for (const itemref of Array.from(opfDoc.getElementsByTagNameNS('*', 'itemref'))) {
+    const item = manifest.get(itemref.getAttribute('idref') ?? '');
+    if (item) orderedItems.push(item);
+  }
+  // Some EPUB creators produce an incomplete spine. Fall back to manifest XHTML files.
+  for (const item of manifestItems) {
+    const mediaType = item.getAttribute('media-type') ?? '';
+    const properties = item.getAttribute('properties') ?? '';
+    if ((mediaType === 'application/xhtml+xml' || mediaType === 'text/html') &&
+        !properties.split(/\\s+/).includes('nav') && !orderedItems.includes(item)) {
+      orderedItems.push(item);
+    }
+  }
   const chapters: Array<{ title: string; text: string }> = [];
-  for (const item of Array.from(opfDoc.getElementsByTagNameNS('*', 'itemref'))) {
-    const href = manifest.get(item.getAttribute('idref') ?? '');
+  const seenPaths = new Set<string>();
+  for (const item of orderedItems) {
+    const href = item.getAttribute('href') ?? '';
     if (!href) continue;
-    const path = (base + decodeURIComponent(href.split('#')[0])).split('/').reduce<string[]>((parts, segment) => {
-      if (segment === '..') parts.pop(); else if (segment !== '.' && segment) parts.push(segment);
-      return parts;
-    }, []).join('/');
+    const path = resolveEntryPath(href);
+    if (seenPaths.has(path)) continue;
+    seenPaths.add(path);
     const html = entries.get(path);
     if (!html) continue;
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    const chapterTitle = (doc.querySelector('h1,h2,h3,title')?.textContent || '章節 ' + (chapters.length + 1)).trim();
+    const chapterTitle = (doc.querySelector('h1,h2,h3,h4,title')?.textContent || '章節 ' + (chapters.length + 1)).trim();
     const text = htmlDocumentToText(html);
     if (text.trim()) chapters.push({ title: chapterTitle, text: normalizeImportedManuscript(text) });
   }
-  if (!chapters.length) throw new Error('EPUB 沒有可讀取的章節正文。');
+  if (!chapters.length) {
+    const contentFiles = Array.from(entries.entries()).filter(([path, content]) =>
+      /\\.(xhtml|html|htm)$/i.test(path) && /<body[\\s>]/i.test(content)
+    );
+    for (const [, html] of contentFiles) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const text = htmlDocumentToText(html);
+      if (text.trim()) {
+        const chapterTitle = (doc.querySelector('h1,h2,h3,h4,title')?.textContent || '章節 ' + (chapters.length + 1)).trim();
+        chapters.push({ title: chapterTitle, text: normalizeImportedManuscript(text) });
+      }
+    }
+  }
+  if (!chapters.length) throw new Error('EPUB 目錄已讀取，但找不到可擷取的 XHTML/HTML 正文；可能是此 EPUB 的章節格式較特殊。');
   return { title, chapters };
 }
 
