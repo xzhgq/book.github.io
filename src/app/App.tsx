@@ -441,6 +441,32 @@ export function App() {
     } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
   }
 
+  async function handleBackupImport(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const source = await file.text();
+      let sources = [source];
+      const parsed = JSON.parse(source) as { format?: unknown; version?: unknown; projects?: unknown };
+      if (parsed.format === 'cloud-manuscript-library' && parsed.version === 1) {
+        if (!Array.isArray(parsed.projects) || parsed.projects.length === 0) {
+          throw new Error('備份檔內沒有可還原的作品。');
+        }
+        sources = parsed.projects.map((project) => JSON.stringify(project));
+      }
+      if (!window.confirm('還原備份會以新作品建立完整副本，不會覆蓋現有作品。確定繼續嗎？')) return;
+      const imported = await importProjectBackups(sources);
+      await refreshProjects();
+      if (imported[0]) await openProject(imported[0]);
+      setMessage('已還原 ' + imported.length + ' 部作品；原有作品未受影響。');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '備份還原失敗，請確認 JSON 檔案格式。');
+    } finally {
+      input.value = '';
+    }
+  }
+
   async function exportCurrentBook(format: 'txt' | 'epub') {
     if (!activeProject || !activeSection) return;
     try {
