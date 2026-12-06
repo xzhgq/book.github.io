@@ -8,6 +8,338 @@ import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 const now = () => Date.now();
 const id = () => crypto.randomUUID();
 
+function createStoredZip(files: Array<{ name: string; content: string }>): Blob {
+  const encoder = new TextEncoder();
+  const crc32 = (bytes: Uint8Array) => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const chunks: Uint8Array[] = [], central: Uint8Array[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.name), data = encoder.encode(file.content), crc = crc32(data);
+    const local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true); lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
+    local.set(name, 30); local.set(data, 30 + name.length); chunks.push(local);
+    const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+    entry.set(name, 46); central.push(entry); offset += local.length;
+  }
+  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true); ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+  const archive = new Uint8Array(offset + centralSize + end.length);
+  let position = 0;
+  for (const part of [...chunks, ...central, end]) { archive.set(part, position); position += part.length; }
+  return new Blob([archive.buffer as ArrayBuffer], { type: 'application/epub+zip' });
+}
+
+function htmlDocumentToText(source: string): string {
+  const parsed = new DOMParser().parseFromString(source, 'text/html');
+  parsed.querySelectorAll('script,style,head,nav,footer').forEach((node) => node.remove());
+  const blocks = Array.from(parsed.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,div'))
+    .filter((node) => !Array.from(node.children).some((child) => child.matches('p,h1,h2,h3,h4,li,blockquote,pre,div')));
+  const text = blocks.map((node) => (node.textContent ?? '').trim()).filter(Boolean).join('\n');
+  return text || (parsed.body.textContent ?? '');
+}
+
+
+async function readZipTextEntriesasync function epubToBook(file: File): Promise<{ title: string; chapters: Array<{ title: string; text: string }> }> {
+  const entries = await readZipTextEntries(file);
+  const container = entries.get('META-INF/container.xml');
+  if (!container) throw new Error('EPUB 缺少 container.xml，檔案不是有效 EPUB。');
+  const containerDoc = new DOMParser().parseFromString(container, 'application/xml');
+  const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
+  if (!opfPath) throw new Error('EPUB 找不到書籍目錄。');
+  const opf = entries.get(opfPath);
+  if (!opf) throw new Error('EPUB 書籍目錄檔遺失。');
+  const opfDoc = new DOMParser().parseFromString(opf, 'application/xml');
+  const title = opfDoc.getElementsByTagNameNS('*', 'title')[0]?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
+  const base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+  const manifest = new Map(Array.from(opfDoc.getElementsByTagNameNS('*', 'item')).map((item) => [item.getAttribute('id') ?? '', item.getAttribute('href') ?? '']));
+  const chapters: Array<{ title: string; text: string }> = [];
+  for (const item of Array.from(opfDoc.getElementsByTagNameNS('*', 'itemref'))) {
+    const href = manifest.get(item.getAttribute('idref') ?? '');
+    if (!href) continue;
+    const path = (base + decodeURIComponent(href.split('#')[0])).split('/').reduce<string[]>((parts, segment) => {
+      if (segment === '..') parts.pop(); else if (segment !== '.' && segment) parts.push(segment);
+      return parts;
+    }, []).join('/');
+    const html = entries.get(path);
+    if (!html) continue;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const chapterTitle = (doc.querySelector('h1,h2,h3,title')?.textContent || '章節 ' + (chapters.length + 1)).trim();
+    const text = htmlDocumentToText(html);
+    if (text.trim()) chapters.push({ title: chapterTitle, text: normalizeImportedManuscript(text) });
+  }
+  if (!chapters.length) throw new Error('EPUB 沒有可讀取的章節正文。');
+  return { title, chapters };
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob), link = window.document.createElement('a');
+  link.href = url; link.download = filename; link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+
+function AboutDialog({ onClose }: { onClose: () => void }) {
+  const [activeTab, setActiveTab] = useState<'about' | 'updates'>('about');
+  return (
+    <div className="about-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <header className="about-header">
+          <div className="about-brand">
+            <span className="about-eyebrow">CLOUD MANUSCRIPT · BOOK CLUB</span>
+            <h2 id="about-title">✦ 雲朵手稿</h2>
+            <p>為長篇故事而生，讓寫作回到簡單。<br />不用註冊、不用安裝，打開網頁，就能開始寫下你的故事。</p>
+          </div>
+          <button className="quiet-button about-close" aria-label="關閉關於我" onClick={onClose}>×</button>
+        </header>
+        <nav className="about-tabs" aria-label="關於資訊">
+          <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
+          <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
+        </nav>
+        {activeTab === 'about' ? <div className="about-body">
+          <section className="about-section">
+            <h3>🌌 關於雲朵手稿</h3>
+            <p>雲朵手稿是一款專為小說作者打造的輕量化網頁寫作工具。</p>
+            <p>我們相信，寫故事不應該被複雜的操作打斷。創作本身已經需要足夠的時間與心力，因此寫作工具應該簡單、直覺，打開就能使用，而不是要求作者先註冊帳號、研究繁瑣的功能，或花時間適應複雜的操作流程。</p>
+            <p>選擇作品、打開章節，便能開始寫下自己的故事。</p>
+            <p>從作品管理、章節編排，到文字編輯、詞彙整理、大綱規劃與版本保存，雲朵手稿希望將長篇小說創作所需要的工具整合在一起，讓作者能夠更有條理地整理故事，也能把更多注意力留給創作本身。</p>
+            <p><strong>你的作品，由你掌握；你的故事，值得被好好保存。</strong></p>
+          </section>
+          <section className="about-section">
+            <h3>✨ 目前版本功能</h3>
+            <h4>📚 一、作品與章節管理</h4>
+            <p>為長篇小說與多部作品提供清楚的管理方式。</p>
+            <ul>
+              <li>建立及管理多部小說作品。</li><li>新增、編輯、切換與刪除作品。</li><li>新增及管理小說章節。</li><li>透過左側作品選單快速切換作品。</li><li>方便整理不同作品的創作內容。</li><li>顯示章節字數，掌握每個章節的寫作進度。</li>
+            </ul>
+            <h4>✍️ 二、寫作與文字編輯</h4>
+            <p>提供日常小說創作所需的基本文字工具。</p>
+            <ul>
+              <li>自動儲存，並顯示目前儲存狀態。</li><li>支援粗體、斜體、底線及刪除線。</li><li>首行縮排，讓小說段落更整齊。</li><li>一鍵排版，整理文字格式。</li><li>清理多餘空白行。</li><li>簡體中文轉繁體中文、繁體中文轉簡體中文。</li><li>自訂字型與字級，調整閱讀及寫作體驗。</li><li>閱讀模式，方便檢視正文內容。</li><li>保留適合長時間寫作的編輯空間。</li>
+            </ul>
+            <h4>🧭 三、創作輔助工具</h4>
+            <p><strong>作品大綱</strong></p>
+            <ul><li>記錄故事主線、重要事件與發展方向。</li><li>整理故事架構，方便規劃後續情節。</li><li>寫作時可隨時查看故事方向。</li></ul>
+            <p><strong>詞彙庫</strong></p>
+            <ul><li>整理角色名稱、地名、專有名詞及自訂用語。</li><li>記錄小說中的特殊設定與詞彙。</li><li>減少長篇創作中名稱或設定前後不一致的情況。</li></ul>
+            <p><strong>每日目標</strong></p>
+            <ul><li>自訂每日寫作字數目標。</li><li>查看目前寫作進度。</li><li>透過每日累積，逐步完成長篇作品。</li></ul>
+            <p><strong>版本紀錄</strong></p>
+            <ul><li>為章節建立版本快照。</li><li>保存不同階段的文字內容。</li><li>需要時可以查看或還原先前版本，降低誤改內容的風險。</li></ul>
+            <p><strong>專注模式</strong></p>
+            <ul><li>收起不必要的介面。</li><li>保留精簡的寫作工具。</li><li>減少畫面干擾，讓注意力回到正文。</li></ul>
+            <h4>💾 四、備份與匯出</h4>
+            <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
+            <ul>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯入 TXT 到目前章節，或匯入 EPUB 建立完整作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 EPUB。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
+            </ul>
+            <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
+            <h4>🌙 五、主題與跨裝置介面</h4>
+            <ul>
+              <li>日間與夜間主題。</li><li>支援手機、平板及 Windows 電腦瀏覽器。</li><li>支援 iOS 系統瀏覽器使用。</li><li>依照螢幕尺寸調整介面與寫作空間。</li><li>手機鍵盤彈出時，盡可能維持編輯區的可用空間。</li><li>針對不同螢幕尺寸調整操作方式，讓寫作更加方便。</li>
+            </ul>
+          </section>
+          <section className="about-section">
+            <h3>🚀 如何開始使用</h3>
+            <ol><li>開啟官方網站：<a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
+            <p>不需要一次學會所有功能，也不必為了開始寫作做太多準備。<strong>從第一句開始就好。</strong></p>
+          </section>
+          <section className="about-section">
+            <h3>🔐 六、作品資料與隱私</h3>
+            <p><strong>你的作品，應該由你自己掌握。</strong></p>
+            <p>雲朵手稿採用本機優先的資料保存方式。</p>
+            <p>作品、章節、正文、大綱及詞彙等資料，預設保存在目前使用的瀏覽器本機資料庫（IndexedDB）中，不會因為單純切換作品而自動上傳到雲端。</p>
+            <p>目前不提供跨裝置自動同步。不同手機、電腦或瀏覽器之間的資料不會自動互通，如需轉移作品，請使用 JSON 備份及匯入功能。</p>
+            <p><strong>重要提醒：</strong></p>
+            <ul><li>清除瀏覽器網站資料，可能導致作品及相關設定遺失。</li><li>更換手機、電腦或瀏覽器之前，請先匯出 JSON 備份。</li><li>不要在沒有備份的情況下移除網站儲存空間。</li><li>建議定期保存備份，避免意外造成無法挽回的損失。</li></ul>
+            <p>雲朵手稿希望讓作者安心創作，也希望每一份用心寫下的內容都能得到妥善保存。</p>
+          </section>
+          <section className="about-section">
+            <h3>📜 七、使用條款與隱私說明</h3>
+            <p><strong>免費使用與帳號：</strong>雲朵手稿目前提供免費網頁寫作功能，不要求註冊帳號。使用者應自行保管作品備份，並確保上傳或匯入的內容具有合法使用權。</p>
+            <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。</p>
+            <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在分享或備份作品前確認內容及資料的安全性。</p>
+            <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請透過下方 Discord 社群聯絡。若日後提供正式客服信箱，將於此頁更新。</p>
+            <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
+          </section>
+          <section className="about-section">
+            <h3>🗺️ 八、聯絡與交流</h3>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎加入社群與我們交流。</p>
+            <p><strong>Discord 社群：</strong><br/><a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">https://discord.gg/FT8tXwNtxR</a></p>
+            <p><strong>官方網站：</strong><br/><a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></p>
+            <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
+          </section>
+          <section className="about-section">
+            <h3>❤️ 致每一位創作者</h3>
+            <p>謝謝每一個仍然願意寫長篇故事的人。</p>
+            <p>有時候靈感會停下來，有時候故事會走得很慢，也許一個章節要修改很多次，才能找到真正想表達的樣子。</p>
+            <p>但只要你還願意寫，故事就還有繼續的可能。</p>
+            <p>雲朵手稿不追求複雜，也不希望讓工具成為創作的負擔。我們希望它是一個安靜、簡單、可靠的寫作空間，陪伴你整理設定、編排章節、保存文字，一步一步完成自己的作品。</p>
+            <p>願每一個開始的故事，都有機會走到最後一章。</p>
+            <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
+          </section>
+
+        </div> : <div className="about-body">
+          <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.5</span></div>
+            <p className="about-update-date">2026 年 12 月 6 日｜v2.1.5</p>
+            <ul><li><strong>匯入整合：</strong>TXT 與 EPUB 共用同一個檔案選取入口；TXT 寫入目前章節，EPUB 會建立含原有章節的新作品，不覆蓋既有內容。</li><li><strong>EPUB 匯出：</strong>恢復整本作品 EPUB 匯出，並將 EPUB 匯出按鈕排在匯入按鈕之後的第二個位置。</li></ul>
+          </section>
+          <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.4</span></div>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.4</p>
+            <ul>
+              <li><strong>作品管理：</strong>修正作品書名修改功能，可從「我的作品」選單直接重新命名，更新後會立即同步顯示並自動儲存。</li>
+              <li><strong>主題配色：</strong>日間主題調整為柔和奶黃色；夜間主題改為較明亮的暖灰綠色，降低背景過暗造成的閱讀負擔。</li>
+              <li><strong>電腦版章節選單：</strong>左側章節欄預設收起，點擊寫作頁的「章節」按鈕即可從左側展開；可按關閉或點擊遮罩收起，讓正文保有更寬敞的編輯空間，手機版維持原有章節列操作。</li>
+              <li><strong>跨裝置視窗定位：</strong>修正從電腦版切回手機版後，工具與設定小視窗可能向下偏移的問題；同步更新可視畫面尺寸與位置，讓視窗重新對齊目前螢幕。</li>
+              <li><strong>稿子回收桶：</strong>在「匯出本書 Word」下方新增回收桶入口，可查看已刪除的作品及章節，支援還原與永久刪除，避免誤刪稿件無法找回。</li>
+              <li><strong>跨裝置介面整理：</strong>統一手機、電腦與 iOS Safari 的操作層次；改善窄螢幕頂部導覽、工具列瀏覽、桌面編輯寬度，以及 iOS 安全區、鍵盤與彈窗的使用體驗。</li>
+              <li><strong>AI 助手：</strong>以 AI 助手取代原有排版工具，支援自訂 API 網址與模型、系統提示、輸入內容及結果框架；提供 1,200 至 5,000 tokens 輸出上限，預設連接 Vexa 免 API Key 免費 AI 服務，API Key 改為選填。</li>
+            </ul>
+          </section>
+          <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.3</span></div>
+            <p className="about-update-date">2026 年 12 月 5 日｜v2.1.3</p>
+            <ul><li><strong>功能調整：</strong>移除 Google OAuth 授權與 Google Drive 雲端備份，保留本機自動儲存及 JSON 匯入／匯出。</li></ul>
+            <ul>
+              <li><strong>寫作資訊：</strong>在「正在寫作」旁同步顯示字數與字元數。</li>
+              <li><strong>自動儲存提示：</strong>明確顯示自動儲存中、已自動儲存或儲存失敗，並提示定期備份。</li>
+              <li><strong>跨裝置版面：</strong>調整寫作區底部分隔線，讓線條延伸填滿編輯區寬度，兼顧電腦與 iOS 螢幕。</li>
+            </ul>
+            <ul>
+              <li><strong>寫作休息：</strong>新增定時休息提醒，可開啟或關閉，並設定 15 至 60 分鐘的提醒間隔。</li>
+              <li><strong>語音朗讀：</strong>新增目前章節朗讀、暫停、繼續及停止操作，並可調整朗讀速度；使用瀏覽器內建語音功能。</li>
+              <li><strong>寫作工具：</strong>整合簡繁轉換、大綱、詞彙、清空文字、排版、每日目標、字型及閱讀模式。</li>
+              <li><strong>編輯操作：</strong>提供版本紀錄、專注模式，以及粗體、斜體、底線、刪除線。</li>
+              <li><strong>作品管理：</strong>加入左側作品選單，方便切換及管理作品。</li>
+              <li><strong>跨裝置介面：</strong>調整手機鍵盤彈出時的編輯區配置，並改善 Windows 與 iOS 瀏覽器的版面適配。</li>
+              <li><strong>寫作頁恢復：</strong>透過網址保留目前作品與章節，重新整理後可嘗試回到原寫作位置。</li>
+              <li><strong>資料保存：</strong>以瀏覽器本機資料庫保存作品，並提供備份匯出與還原，降低資料遺失風險。</li>
+            </ul>
+          </section>
+        </div>}
+        <footer className="about-footer">
+          <a href="https://discord.gg/FT8tXwNtxR" target="_blank" rel="noreferrer">Discord｜聯絡與交流</a>
+          <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+export function App() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activeProject, setActiveProject] = useState<Project | null>(null);
+  const [sections, setSections] = useState<StorySection[]>([]);
+  const [activeSection, setActiveSection] = useState<StorySection | null>(null);
+  const [document, setDocument] = useState<ManuscriptDocument | null>(null);
+  const [draft, setDraft] = useState('');
+  const [draftEditorState, setDraftEditorState] = useState('');
+  const [editorGeneration, setEditorGeneration] = useState(0);
+  const [chapterTitle, setChapterTitle] = useState('');
+  const [newProjectTitle, setNewProjectTitle] = useState('');
+  const [ready, setReady] = useState(false);
+  const [worksMenuOpen, setWorksMenuOpen] = useState(false);
+  const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [toolPanel, setToolPanel] = useState<string | null>(null);
+  const [readingMode, setReadingMode] = useState(false);
+  const [fontFamily, setFontFamily] = useState('inherit');
+  const [fontSize, setFontSize] = useState(17);
+  const [dailyGoal, setDailyGoal] = useState(1000);
+  const [dailyBaseline, setDailyBaseline] = useState(0);
+  const [outlineText, setOutlineText] = useState('');
+  const [vocabulary, setVocabulary] = useState<string[]>([]);
+  const [vocabularyDraft, setVocabularyDraft] = useState('');
+  const formatHandler = useRef<((format: 'bold' | 'italic' | 'underline' | 'strikethrough') => void) | null>(null);
+  const [showFocusChapters, setShowFocusChapters] = useState(false);
+  const [snapshotHistory, setSnapshotHistory] = useState<Snapshot[]>([]);
+  const [snapshotOpen, setSnapshotOpen] = useState(false);
+  const [trashProjects, setTrashProjects] = useState<Project[]>([]);
+  const [trashSections, setTrashSections] = useState<Array<{ section: StorySection; projectTitle: string }>>([]);
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
+  const [message, setMessage] = useState('');
+  const [libraryNotice, setLibraryNotice] = useState('');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [breakEnabled, setBreakEnabled] = useState(false);
+  const [breakMinutes, setBreakMinutes] = useState(30);
+  const [speechRate, setSpeechRate] = useState(1);
+  const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
+  const [aiEndpoint, setAiEndpoint] = useState('https://vexa-ai.pages.dev/chat');
+  const [aiApiKey, setAiApiKey] = useState('');
+  const [aiModel, setAiModel] = useState('vexa');
+  const [aiPrompt, setAiPrompt] = useState('你是一位專業小說編輯。請依照我的要求協助處理文字，保留人物設定、世界觀與原文語氣。若未特別要求，請直接輸出可使用的正文，不要附加解說。');
+  const [aiInput, setAiInput] = useState('');
+  const [aiOutputLimit, setAiOutputLimit] = useState(2000);
+  const [aiOutput, setAiOutput] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestDraft = useRef(draft);
+  const latestEditorState = useRef(draftEditorState);
+  const latestDocument = useRef(document);
+  latestDraft.current = draft;
+  latestEditorState.current = draftEditorState;
+  latestDocument.current = document;
+
+  const refreshProjects = useCallback(async () => {
+    const items = await database.projects.orderBy('updatedAt').reverse().toArray();
+    setProjects(items.filter((item) => !item.deletedAt));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void refreshProjects().finally(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, [refreshProjects]);
+
+  useEffect(() => {
+    window.document.documentElement.dataset.theme = theme;
+    window.document.documentElement.style.colorScheme = theme;
+  }, [theme]);
+
+  // Track the visual viewport without entering native fullscreen. The editor remains
+  // in normal document flow so mobile keyboards can resize and scroll the page.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      window.window.document.documentElement.style.setProperty('--visual-height', `${viewport.height}px`);
+      window.document.documentElement.style.setProperty('--visual-offset-top', `${viewport.offsetTop}px`);
+    };
+    update();
+    const syncViewport = () => { update(); window.requestAnimationFrame(update); };
+    viewport.addEventListener('resize', syncViewport);
+    viewport.addEventListener('scroll', update);
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    window.addEventListener('pageshow', syncViewport);
+    return () => {
+      viewport.removeEventListener('resize', syncViewport);
+      viewport.removeEventListener('scroll', update);
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+      window.removeEventListener('pageshow', syncViewport);
+    };
+  }, []);
+
+  
 function normalizeImportedManuscript(value: string): string {
   return value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
     .replace(/[\u2028\u2029]/g, '\n')
@@ -268,79 +600,44 @@ export function App() {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.txt')) {
-      setMessage('目前僅支援 TXT 文字檔匯入。');
-      input.value = '';
-      return;
-    }
+    const extension = file.name.toLowerCase().split('.').pop();
     try {
-      const bytes = await file.arrayBuffer();
-      const view = new Uint8Array(bytes);
+      if (extension === 'epub') {
+        const book = await epubToBook(file);
+        const chapters = book.chapters.map((chapter) => ({ title: chapter.title.trim() || '未命名章節', text: normalizeImportedManuscript(chapter.text) })).filter((chapter) => chapter.text);
+        if (!chapters.length) throw new Error('EPUB 沒有可匯入的章節正文。');
+        if (!window.confirm('將以新作品匯入「' + book.title + '」，並建立 ' + chapters.length + ' 個章節；不會覆蓋現有作品。確定繼續嗎？')) return;
+        const timestamp = now();
+        const project: Project = { id: id(), title: book.title.trim() || file.name.replace(/\.epub$/i, ''), author: '', synopsis: '', language: 'zh-Hant', status: 'draft', createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 };
+        const sections: StorySection[] = chapters.map((chapter, index) => ({ id: id(), projectId: project.id, parentId: null, kind: 'chapter', title: chapter.title, sortKey: String(index + 1).padStart(6, '0'), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
+        const documents: ManuscriptDocument[] = sections.map((section, index) => ({ id: id(), sectionId: section.id, revision: 0, editorState: '', plainText: chapters[index].text, wordCount: countWords(chapters[index].text), createdAt: timestamp, updatedAt: timestamp, schemaVersion: 1 }));
+        await database.transaction('rw', [database.projects, database.sections, database.documents], async () => {
+          await database.projects.add(project); await database.sections.bulkAdd(sections); await database.documents.bulkAdd(documents);
+        });
+        await refreshProjects(); await openProject(project, sections[0].id);
+        setMessage(file.name + ' 已匯入完整作品，共 ' + chapters.length + ' 個章節。');
+        return;
+      }
+      if (extension !== 'txt') throw new Error('目前支援 TXT 與 EPUB 檔案匯入。');
+      const bytes = await file.arrayBuffer(), view = new Uint8Array(bytes);
       let importedText = '';
       if (view[0] === 0xff && view[1] === 0xfe) importedText = new TextDecoder('utf-16le').decode(bytes);
       else if (view[0] === 0xfe && view[1] === 0xff) importedText = new TextDecoder('utf-16be').decode(bytes);
-      else {
-        try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-        catch { importedText = new TextDecoder('big5').decode(bytes); }
-      }
+      else { try { importedText = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { importedText = new TextDecoder('big5').decode(bytes); } }
       importedText = normalizeImportedManuscript(importedText);
       if (!importedText) throw new Error('TXT 檔案沒有可匯入的文字內容。');
-      if (!activeProject || !activeSection || !latestDocument.current) {
-        throw new Error('TXT 匯入前請先開啟要寫入的作品與章節。');
-      }
+      if (!activeProject || !activeSection || !latestDocument.current) throw new Error('TXT 匯入前請先開啟要寫入的作品與章節。');
       if (!window.confirm('匯入 TXT 會取代目前章節正文，確定繼續嗎？')) return;
-      const currentDocument = latestDocument.current;
-      const timestamp = now();
-      const updatedDocument: ManuscriptDocument = {
-        ...currentDocument, plainText: importedText, editorState: '',
-        wordCount: countWords(importedText), revision: currentDocument.revision + 1, updatedAt: timestamp,
-      };
-      await database.documents.put(updatedDocument);
-      replaceManuscriptText(importedText);
-      latestDocument.current = updatedDocument;
-      setDocument(updatedDocument);
+      const currentDocument = latestDocument.current, timestamp = now();
+      const updatedDocument: ManuscriptDocument = { ...currentDocument, plainText: importedText, editorState: '', wordCount: countWords(importedText), revision: currentDocument.revision + 1, updatedAt: timestamp };
+      await database.documents.put(updatedDocument); replaceManuscriptText(importedText); latestDocument.current = updatedDocument; setDocument(updatedDocument);
       await database.projects.update(activeProject.id, { updatedAt: timestamp });
-      setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous);
-      setSaveState('saved');
+      setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous); setSaveState('saved');
       setMessage(file.name + ' 已匯入目前章節。');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'TXT 讀取失敗，請確認檔案格式。');
-    } finally {
-      input.value = '';
-    }
+    } catch (error) { setMessage(error instanceof Error ? error.message : '檔案讀取失敗，請確認檔案格式。'); }
+    finally { input.value = ''; }
   }
-  async function handleBackupImport(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.json')) {
-      setLibraryNotice('請選擇雲朵手稿匯出的 JSON 備份檔。');
-      input.value = '';
-      return;
-    }
-    try {
-      const source = await file.text();
-      const parsed: unknown = JSON.parse(source);
-      let sources: string[];
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'format' in parsed &&
-          parsed.format === 'cloud-manuscript-library' && 'version' in parsed && parsed.version === 1 &&
-          'projects' in parsed && Array.isArray(parsed.projects)) {
-        sources = parsed.projects.map((item) => JSON.stringify(item));
-      } else {
-        sources = [source];
-      }
-      const imported = await importProjectBackups(sources);
-      await refreshProjects();
-      setLibraryNotice('已還原備份：' + imported.length + ' 部作品（以新作品匯入，不覆蓋現有資料）。');
-      setMessage('JSON 備份已還原：' + imported.length + ' 部作品。');
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : '匯入失敗，請確認備份檔。';
-      setLibraryNotice(reason);
-      setMessage(reason);
-    } finally {
-      input.value = '';
-    }
-  }
+
   async function downloadAllBackup() {
     try {
       const liveProjects = await database.projects.toArray();
@@ -351,7 +648,7 @@ export function App() {
     } catch { setMessage('全部作品備份失敗，請稍後再試。'); }
   }
 
-  async function exportCurrentBook() {
+  async function exportCurrentBook(format: 'txt' | 'epub') {
     if (!activeProject || !activeSection) return;
     try {
       await saveNow();
@@ -359,10 +656,26 @@ export function App() {
       const docs = await database.documents.where('sectionId').anyOf(chapters.map((item) => item.id)).toArray();
       const byId = new Map(docs.map((item) => [item.sectionId, item.plainText]));
       const safeName = activeProject.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 60) || 'novel';
-      const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
-      downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
-      setMessage('本書 TXT 匯出完成。');
-    } catch { setMessage('本書 TXT 匯出失敗，請稍後再試。'); }
+      const esc = (value: string) => value.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
+      if (format === 'txt') {
+        const text = activeProject.title + chapters.map((chapter) => '\n\n' + chapter.title + '\n\n' + (byId.get(chapter.id) ?? '')).join('');
+        downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), safeName + '.txt');
+      } else {
+        const chapterFiles = chapters.map((chapter, index) => ({ name: 'text/chapter-' + (index + 1) + '.xhtml', title: chapter.title, body: byId.get(chapter.id) ?? '' }));
+        const manifest = chapterFiles.map((_, index) => '<item id="c' + index + '" href="chapter-' + (index + 1) + '.xhtml" media-type="application/xhtml+xml"/>').join('');
+        const spine = chapterFiles.map((_, index) => '<itemref idref="c' + index + '"/>').join('');
+        const nav = chapterFiles.map((file, index) => '<li><a href="chapter-' + (index + 1) + '.xhtml">' + esc(file.title) + '</a></li>').join('');
+        const files = [
+          { name: 'mimetype', content: 'application/epub+zip' },
+          { name: 'META-INF/container.xml', content: '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
+          { name: 'OEBPS/content.opf', content: '<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="zh-Hant"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">' + activeProject.id + '</dc:identifier><dc:title>' + esc(activeProject.title) + '</dc:title><dc:language>zh-TW</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>' + manifest + '</manifest><spine>' + spine + '</spine></package>' },
+          { name: 'OEBPS/nav.xhtml', content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>目錄</title></head><body><nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><h1>' + esc(activeProject.title) + '</h1><ol>' + nav + '</ol></nav></body></html>' },
+          ...chapterFiles.map((file) => ({ name: 'OEBPS/' + file.name, content: '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-Hant"><head><title>' + esc(file.title) + '</title></head><body><h1>' + esc(file.title) + '</h1>' + file.body.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br/>') + '</p>').join('') + '</body></html>' }))
+        ];
+        downloadBlob(createStoredZip(files), safeName + '.epub');
+      }
+      setMessage('本書匯出完成。');
+    } catch { setMessage('本書匯出失敗，請稍後再試。'); }
   }
 
   async function refreshTrash() {
@@ -992,7 +1305,7 @@ export function App() {
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
-              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><label className="settings-import">匯入 TXT 到目前章節<input type="file" accept=".txt,text/plain" onChange={(event) => void handleDocumentImport(event)} /></label><button onClick={() => void exportCurrentBook()}>匯出本書 TXT</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept=".json,application/json,text/json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
+              <div className="settings-group"><strong>備份與匯出</strong><div className="settings-grid"><label className="settings-import">匯入 TXT／EPUB<input type="file" accept=".txt,text/plain,.epub,application/epub+zip" onChange={(event) => void handleDocumentImport(event)} /></label><button onClick={() => void exportCurrentBook('epub')}>匯出本書 EPUB</button><button onClick={() => void exportCurrentBook('txt')}>匯出本書 TXT</button><button onClick={() => void downloadAllBackup()}>匯出備份 JSON（全部作品）</button><button onClick={() => { void refreshTrash(); setToolPanel('trash'); }}>稿子回收桶</button><label className="settings-import">還原備份<input type="file" accept=".json,application/json,text/json" onChange={(event) => void handleBackupImport(event)} /></label></div><small>還原會建立完整副本，保留正文格式、章節、設定資料、版本紀錄及回收桶狀態；不覆蓋現有作品。</small><small>作品預設只保存在目前裝置的瀏覽器中；更換裝置或清除網站資料前，請先匯出 JSON 備份。</small></div>
             </div>}
             {toolPanel === 'trash' && <div className="tool-content trash-content">
               <p>刪除的作品與章節會先移到這裡。還原後會回到原本作品；永久刪除後便無法復原。</p>
