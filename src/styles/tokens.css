@@ -784,8 +784,12 @@ button { touch-action: manipulation; }
 .speech-voice-picker button:focus-visible,.speech-hint-close:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
 
 
-/* Speech prompt and voice preview action. */
-.speech-hint{align-items:center;flex-wrap:wrap}
-.speech-hint-listen{flex:0 0 auto;min-height:36px;padding:0 13px;border:1px solid var(--accent-strong);border-radius:9px;background:var(--accent-strong);color:#fff;font-size:12px;font-weight:600}
-.speech-preview-button{margin-left:auto;border-color:var(--accent-strong)!important;color:var(--accent-strong)!important;background:transparent!important}
-.speech-preview-button:disabled{opacity:.45}
+/* Place voice choices beside the stop control in the reader grid. */
+.speech-voice-slot{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.speech-voice-slot>span{font-size:11px;color:var(--muted);text-align:center}
+.speech-gender-buttons{display:flex;gap:6px;min-width:0}
+.speech-gender-buttons button{flex:1;min-width:0;min-height:38px;padding:5px 7px;font-size:12px}
+.speech-gender-buttons button.selected{border-color:var(--accent-strong);background:var(--accent-strong);color:#fff}
+.speech-voice-slot .speech-preview-button{min-height:34px;padding:4px 8px;border-color:var(--accent-strong);color:var(--accent-strong);background:transparent}
+.speech-voice-slot .speech-preview-button:disabled{opacity:.45}
+.speech-voice-slot button:focus-visible,.speech-hint-close:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
