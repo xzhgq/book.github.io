@@ -362,6 +362,8 @@ export function App() {
   const [readingMode, setReadingMode] = useState(false);
   const [fontFamily, setFontFamily] = useState('inherit');
   const [fontSize, setFontSize] = useState(17);
+  const [lineHeight, setLineHeight] = useState(1.65);
+  const [paragraphSpacing, setParagraphSpacing] = useState(0.55);
   const [dailyGoal, setDailyGoal] = useState(1000);
   const [dailyBaseline, setDailyBaseline] = useState(0);
   const [outlineText, setOutlineText] = useState('');
@@ -794,6 +796,9 @@ export function App() {
     const savedFont = JSON.parse(window.localStorage.getItem(`cloud-manuscript:${project.id}:font`) || 'null') as { fontFamily?: string; fontSize?: number } | null;
     setFontFamily(savedFont?.fontFamily || 'inherit');
     setFontSize(Number.isFinite(savedFont?.fontSize) ? Math.min(28, Math.max(14, Number(savedFont?.fontSize))) : 17);
+    const savedSpacing = JSON.parse(window.localStorage.getItem(`cloud-manuscript:${project.id}:spacing`) || 'null') as { lineHeight?: number; paragraphSpacing?: number } | null;
+    setLineHeight(Number.isFinite(savedSpacing?.lineHeight) ? Math.min(2.2, Math.max(1.3, Number(savedSpacing?.lineHeight))) : 1.65);
+    setParagraphSpacing(Number.isFinite(savedSpacing?.paragraphSpacing) ? Math.min(1.5, Math.max(0, Number(savedSpacing?.paragraphSpacing))) : 0.55);
     setActiveProject(project);
     setSections(liveSections.length ? liveSections : [selected]);
     setActiveSection(selected);
@@ -1007,6 +1012,11 @@ export function App() {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('font')) || 'null') as { fontFamily?: string; fontSize?: number } | null;
       if (saved) { setFontFamily(saved.fontFamily || 'inherit'); setFontSize(saved.fontSize || 17); }
     }
+    if (name === 'spacing') {
+      const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('spacing')) || 'null') as { lineHeight?: number; paragraphSpacing?: number } | null;
+      setLineHeight(Number.isFinite(saved?.lineHeight) ? Number(saved?.lineHeight) : 1.65);
+      setParagraphSpacing(Number.isFinite(saved?.paragraphSpacing) ? Number(saved?.paragraphSpacing) : 0.55);
+    }
     if (name === 'ai') {
       const saved = JSON.parse(window.localStorage.getItem(toolStorageKey('ai-config')) || 'null') as { endpoint?: string; apiKey?: string; model?: string; prompt?: string; outputLimit?: number } | null;
       const savedEndpoint = saved?.endpoint === 'https://openrouter.ai/api/v1/chat/completions' ? '' : saved?.endpoint;
@@ -1185,7 +1195,7 @@ export function App() {
           </aside>
           <section className="manuscript" aria-label="正文編輯區">
             <div className="manuscript-topline"><div className="manuscript-writing-meta"><span>{readingMode ? '閱讀模式' : '正在寫作'}</span><span className="manuscript-counts">字數 {wordCount.toLocaleString()} · 字元 {characterCount.toLocaleString()}</span></div><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '自動儲存中…' : saveState === 'error' ? '自動儲存失敗，請重試' : '已自動儲存'}</span></div>
-            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => openTool('ai')}>AI 助手</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
+            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => openTool('ai')}>AI 助手</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button onClick={() => openTool('spacing')}>段落間距</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
             <input className="chapter-title-input" aria-label="章節標題" value={activeSection.title} onChange={async (event) => {
               const title = event.target.value;
               setActiveSection((section) => section ? { ...section, title } : section);
@@ -1200,7 +1210,7 @@ export function App() {
                 setDraftEditorState(serializedState);
               }}
               placeholder="從第一句開始。不必急著寫好，先讓故事往前走。"
-              readOnly={readingMode} fontFamily={fontFamily} fontSize={fontSize}
+              readOnly={readingMode} fontFamily={fontFamily} fontSize={fontSize} lineHeight={lineHeight} paragraphSpacing={paragraphSpacing}
               onRegisterFormat={(handler) => { formatHandler.current = handler; }}
             />
             <div className="manuscript-status"><span>{message || '內容會自動儲存至目前裝置的瀏覽器'}</span><span>請定期匯出備份</span></div>
@@ -1208,7 +1218,7 @@ export function App() {
         </div>
         {toolPanel && <div className="tool-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setToolPanel(null); }}>
           <section className="tool-panel" role="dialog" aria-modal="true" aria-label="寫作工具">
-            <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',ai:'AI 助手',goal:'每日目標',font:'字型設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
+            <header className="tool-panel-header"><strong>{({settings:'更多工具',trash:'稿子回收桶','break-settings':'寫作休息','speech-settings':'語音朗讀',convert:'簡繁體轉換',outline:'作品大綱',vocabulary:'詞彙庫',ai:'AI 助手',goal:'每日目標',font:'字型設定',spacing:'段落間距設定'} as Record<string,string>)[toolPanel] ?? '寫作工具'}</strong><button className="quiet-button" onClick={() => setToolPanel(null)}>關閉</button></header>
             {toolPanel === 'settings' && <div className="settings-content">
               {(message || libraryNotice) && <p className="library-notice" role="status">{message || libraryNotice}</p>}
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
@@ -1258,6 +1268,15 @@ export function App() {
               <small>輸出上限是 token 參數，不等於保證中文字數；Vexa 免費服務可能依 IP 流量限制，未公布固定每日次數或字數額度。實際可用長度與服務穩定性依供應商及模型決定。預設 Vexa 使用免 Key 串流格式；自訂服務需支援相容的 SSE Chat 格式。</small>
             </div>}
             {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>今日新增字數（目前章節）</span><strong>{dailyProgress.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, dailyProgress / dailyGoal * 100) + '%'}} /></div></div><small>以首次開啟每日目標時的目前章節字數作為起點，統計此章節之後增加的字元；不跨章節累計。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
+            {toolPanel === 'spacing' && <div className="tool-content spacing-settings">
+              <p>調整目前作品的正文行距與段落間距，只改變畫面排版，不會插入或刪除正文空行。</p>
+              <label>行距：{lineHeight.toFixed(2)} 倍</label>
+              <input type="range" min="1.3" max="2.2" step="0.05" value={lineHeight} onChange={(event) => { const next = Number(event.target.value); setLineHeight(next); saveToolPreference('spacing', {lineHeight:next,paragraphSpacing}); }} />
+              <label>段落間距：{paragraphSpacing.toFixed(2)} em</label>
+              <input type="range" min="0" max="1.5" step="0.05" value={paragraphSpacing} onChange={(event) => { const next = Number(event.target.value); setParagraphSpacing(next); saveToolPreference('spacing', {lineHeight,paragraphSpacing:next}); }} />
+              <div className="tool-actions"><button onClick={() => { setLineHeight(1.65); setParagraphSpacing(0.55); saveToolPreference('spacing', {lineHeight:1.65,paragraphSpacing:0.55}); }}>恢復預設</button><button onClick={() => setToolPanel(null)}>完成</button></div>
+              <small>設定會依作品分別保存，手機與電腦使用同一瀏覽器時會沿用相同設定。</small>
+            </div>}
             {toolPanel === 'font' && <div className="tool-content"><div className="font-format-group"><strong>文字格式</strong><div className="font-format-tools"><button type="button" className="font-format-button" aria-label="套用粗體" title="粗體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('bold')}><strong>B</strong></button><button type="button" className="font-format-button" aria-label="套用斜體" title="斜體" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('italic')}><em>I</em></button><button type="button" className="font-format-button" aria-label="套用底線" title="底線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('underline')}><u>U</u></button><button type="button" className="font-format-button" aria-label="套用刪除線" title="刪除線" onMouseDown={(event) => event.preventDefault()} onClick={() => formatHandler.current?.('strikethrough')}><s>S</s></button></div></div><label>字型</label><select value={fontFamily} onChange={(event) => { const next = event.target.value; setFontFamily(next); saveToolPreference('font', {fontFamily:next,fontSize}); }}><option value="inherit">系統預設</option><option value="'Noto Serif TC', serif">明體／襯線</option><option value="'Noto Sans TC', sans-serif">黑體／無襯線</option><option value="serif">Serif</option><option value="sans-serif">Sans-serif</option><option value="monospace">等寬字</option></select><label>字級：{fontSize}px</label><input type="range" min="14" max="28" value={fontSize} onChange={(event) => { const next = Number(event.target.value); setFontSize(next); saveToolPreference('font', {fontFamily,fontSize:next}); }} /><button onClick={() => { saveToolPreference('font', {fontFamily,fontSize}); setToolPanel(null); }}>套用字型</button></div>}
           </section></div>}
         {snapshotOpen && <div className="snapshot-overlay">

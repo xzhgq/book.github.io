@@ -123,14 +123,14 @@ h1{margin:14px 0;font-size:clamp(34px,7vw,54px);line-height:1.15;letter-spacing:
 .lexical-editor{flex-direction:column;align-items:stretch;width:100%;min-width:0}
 .lexical-editor>.editor-toolbar{flex:0 0 auto;width:100%;min-height:40px}
 .lexical-editor [contenteditable="true"]{display:block;width:100%;min-width:0;min-height:48vh;flex:1 1 auto;outline:none;cursor:text;touch-action:pan-y;-webkit-user-select:text;user-select:text}
-.lexical-editor [contenteditable="true"] p{min-height:1.95em}
+.lexical-editor [contenteditable="true"] p{min-height:0}
 @media(max-width:720px){.lexical-editor [contenteditable="true"]{min-height:45vh}}
 
 /* Lexical rich-text surface: retain the existing manuscript typography and spacing. */
 .lexical-editor{position:relative;display:flex;flex:1;min-height:48vh}
 .lexical-content{display:block;flex:1;width:100%;min-height:48vh;resize:none;border:0;border-radius:0;padding:18px 0 28px;background:transparent;color:#303431;font-size:18px;line-height:2;letter-spacing:.025em;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
 .editor-placeholder{position:absolute;top:58px;left:0;color:#a6aaa4;font-size:18px;line-height:2;pointer-events:none}
-.editor-paragraph{margin:0 0 1em}
+.editor-paragraph{margin:0 0 var(--paragraph-spacing,.55em)}
 .editor-text-bold{font-weight:700}
 .editor-text-italic{font-style:italic}
 .editor-text-underline{text-decoration:underline}

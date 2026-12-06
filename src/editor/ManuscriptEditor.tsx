@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import { $createLineBreakNode, $createParagraphNode, $createTextNode, $getRoot, $getSelection, type EditorState, type LexicalEditor } from 'lexical';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -16,6 +16,8 @@ type Props = {
   readOnly?: boolean;
   fontFamily?: string;
   fontSize?: number;
+  lineHeight?: number;
+  paragraphSpacing?: number;
   onRegisterFormat?: (handler: (format: 'bold' | 'italic' | 'underline' | 'strikethrough') => void) => void;
 };
 
@@ -95,7 +97,7 @@ function FormatRegistrar({ onRegister }: { onRegister?: Props['onRegisterFormat'
   return null;
 }
 
-export function ManuscriptEditor({ value, onChange, placeholder, readOnly = false, fontFamily, fontSize = 17, onRegisterFormat }: Props) {
+export function ManuscriptEditor({ value, onChange, placeholder, readOnly = false, fontFamily, fontSize = 17, lineHeight = 1.65, paragraphSpacing = 0.55, onRegisterFormat }: Props) {
   const initialConfig = useMemo(() => ({
     namespace: 'CloudManuscriptEditor',
     theme: {
@@ -118,11 +120,11 @@ export function ManuscriptEditor({ value, onChange, placeholder, readOnly = fals
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className="lexical-editor">
+      <div className="lexical-editor" style={{ '--paragraph-spacing': `${paragraphSpacing}em` } as CSSProperties}>
         <FormatRegistrar onRegister={onRegisterFormat} />
         <PlainTextPastePlugin />
         <RichTextPlugin
-          contentEditable={<ContentEditable contentEditable={!readOnly} className={`manuscript-input lexical-content${readOnly ? ' reading-only' : ''}`} style={{ fontFamily, fontSize: `${fontSize}px` }} aria-label="故事正文" />}
+          contentEditable={<ContentEditable contentEditable={!readOnly} className={`manuscript-input lexical-content${readOnly ? ' reading-only' : ''}`} style={{ fontFamily, fontSize: `${fontSize}px`, lineHeight }} aria-label="故事正文" />}
           placeholder={<div className="editor-placeholder">{placeholder}</div>}
           ErrorBoundary={LexicalErrorBoundary}
         />
