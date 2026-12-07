@@ -410,6 +410,24 @@ export function App() {
   const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [focusToolbarHidden, setFocusToolbarHidden] = useState(false);
+
+  useEffect(() => {
+    let toolbarTimer: number | undefined;
+    const handleEditorInput = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.closest('.manuscript')) return;
+      setFocusToolbarHidden(true);
+      if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
+      toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(false), 2500);
+    };
+
+    document.addEventListener('input', handleEditorInput, true);
+    return () => {
+      if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
+      document.removeEventListener('input', handleEditorInput, true);
+    };
+  }, []);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
   const [fontFamily, setFontFamily] = useState('inherit');
@@ -1442,7 +1460,7 @@ export function App() {
               </li>)}</ul>}
           </section>
         </div>}
-        {focusMode && <div className="focus-toolbar" role="toolbar" aria-label="專注寫作工具列">
+        {focusMode && <div className={`focus-toolbar${focusToolbarHidden ? " focus-toolbar-hidden" : ""}`} role="toolbar" aria-label="專注寫作工具列">
           <button className="focus-tool" onClick={() => setShowFocusChapters((value) => !value)}>{showFocusChapters ? '收起章節' : '章節'}</button>
           <span className="focus-toolbar-title">{activeSection.title}</span>
           <span className={`focus-save ${saveState}`}>{saveState === 'saving' ? '儲存中' : saveState === 'error' ? '儲存失敗' : '已儲存'}</span>
