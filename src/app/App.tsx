@@ -344,6 +344,54 @@ function normalizeImportedManuscript(value: string): string {
     .filter(Boolean).join('\n');
 }
 
+
+function BackToTopButton() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const update = () => {
+      const scrollTop = Math.max(window.scrollY, document.documentElement.scrollTop, document.body.scrollTop);
+      const activeElement = document.activeElement;
+      const isTyping = activeElement instanceof HTMLElement
+        && (activeElement.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(activeElement.tagName));
+      const viewport = window.visualViewport;
+      const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
+      setVisible(scrollTop > 420 && !(isTyping && keyboardOpen));
+    };
+
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', update);
+
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', update);
+    };
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <button
+      type="button"
+      className="back-to-top"
+      aria-label="回到頁面頂端"
+      title="回到頂端"
+      onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+    >
+      <span aria-hidden="true">↑</span>
+    </button>
+  );
+}
+
 export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
@@ -1402,6 +1450,7 @@ export function App() {
           <button className="focus-tool primary" onClick={() => void makeSnapshot()}>建立快照</button>
           <button className="focus-tool" onClick={() => setFocusMode(false)}>完成</button>
         </div>}
+        <BackToTopButton />
       </main>
     );
   }
