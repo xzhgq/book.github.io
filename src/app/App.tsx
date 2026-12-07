@@ -356,7 +356,7 @@ function BackToTopButton() {
         && (activeElement.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(activeElement.tagName));
       const viewport = window.visualViewport;
       const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
-      setVisible(scrollTop > 420 && !(isTyping && keyboardOpen));
+      setVisible(scrollTop > 420 && !isTyping && !keyboardOpen);
     };
 
     update();
