@@ -289,9 +289,14 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.5</span></div>
-            <p className="about-update-date">2026 年 12 月 6 日｜v2.1.5</p>
-            <ul><li><strong>語音朗讀調整：</strong>將女聲與男聲選擇按鈕移至暫停／停止朗讀按鈕旁的空位；移除提示視窗內的「點擊聆聽」按鈕，保留提示文字與關閉功能，並提供聲音試聽。</li><li><strong>語音控制改善：</strong>調整暫停與繼續的朗讀位置處理，改善手機瀏覽器暫停延遲或失效的情況。</li><li><strong>檔案匯入整合：</strong>TXT 與 EPUB 共用同一個檔案選取入口；TXT 匯入目前章節，EPUB 將章節依序匯入目前開啟的作品，不另建作品。</li><li><strong>EPUB 章節更新：</strong>重複匯入時依章節順序覆蓋既有章節；不足的章節才新增，原有多出的章節保留，避免每次匯入都重複增加章節。</li><li><strong>EPUB 匯出：</strong>恢復整本作品 EPUB 匯出，匯出按鈕排在匯入入口之後的第二個位置。</li><li><strong>備份還原：</strong>JSON 支援單本作品與整庫備份還原；還原時建立新的作品副本，不覆蓋原有作品，並與 EPUB 章節匯入功能區分。</li><li><strong>寫作排版設定：</strong>新增可調整行距與段落間距的設定，支援各作品分別保存；預設行距調整為 1.80 倍、段落間距 0.70 em。</li><li><strong>手機自動換行行距修正：</strong>將行距設定明確套用至 Lexical 編輯器內的段落文字，讓同一段文字在手機窄螢幕自動折行時，也能依設定拉開每一行的距離，不必手動按 Enter。</li><li><strong>首頁作品篇幅選擇：</strong>建立作品前可選擇長篇、中篇或短篇，清楚標示作品篇幅。</li><li><strong>手機首頁版面：</strong>加寬首頁與創作卡片，縮小左右留白，改善窄螢幕上的擁擠與換行。</li><li><strong>電腦版首頁版面：</strong>加寬桌面內容區並放大主標題、作品類型卡片與建立作品操作區，改善大螢幕留白過多的比例。</li><li><strong>手機端頁面縮放與版面鎖定：</strong>除 viewport 比例限制外，補上觸控手勢鎖定；保留正常上下／左右滑動與編輯操作，避免捏合縮放造成頁面偏移及右側空白。</li></ul>
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.6</span></div>
+            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.6</p>
+            <ul>
+              <li><strong>專注模式工具列自動隱藏：</strong>在正文輸入文字時自動隱藏底部工具列，停止輸入 2.5 秒後重新顯示，減少工具列遮擋寫作畫面。</li>
+              <li><strong>右側回到頂端按鈕：</strong>新增小型懸浮箭頭，向下捲動時顯示；輸入期間暫時隱藏，停止輸入後重新顯示，點擊可平滑返回頁面頂端。</li>
+              <li><strong>手機版按鈕位置調整：</strong>調整懸浮箭頭尺寸與安全區域間距，避免按鈕占用整行版面。</li>
+              <li><strong>建置錯誤修正：</strong>修正輸入事件監聽器的 document 名稱衝突，明確使用瀏覽器的 window.document，排除 TypeScript 編譯錯誤。</li>
+            </ul>
           </section>
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.4</span></div>
