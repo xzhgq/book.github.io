@@ -422,10 +422,10 @@ export function App() {
       toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(false), 2500);
     };
 
-    document.addEventListener('input', handleEditorInput, true);
+    window.document.addEventListener('input', handleEditorInput, true);
     return () => {
       if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
-      document.removeEventListener('input', handleEditorInput, true);
+      window.document.removeEventListener('input', handleEditorInput, true);
     };
   }, []);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
