@@ -5,6 +5,21 @@ import { countCharacters, countWords } from '../domain/services/textMetrics';
 import { exportProjectBackup, importProjectBackups } from '../domain/services/backup';
 import { ManuscriptEditor } from '../editor/ManuscriptEditor';
 
+type WritingStats = {
+  daily: Record<string, number>;
+  goal: number;
+  goalConfigured: boolean;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  lastReminderDate: string;
+};
+const emptyWritingStats = (): WritingStats => ({ daily: {}, goal: 1000, goalConfigured: false, reminderEnabled: false, reminderTime: '20:00', lastReminderDate: '' });
+const localDateKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 const now = () => Date.now();
 const id = () => crypto.randomUUID();
 
@@ -289,13 +304,14 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.6</span></div>
-            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.6</p>
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.7</span></div>
+            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.7</p>
             <ul>
-              <li><strong>專注模式工具列自動隱藏：</strong>在正文輸入文字時自動隱藏底部工具列，停止輸入 2.5 秒後重新顯示，減少工具列遮擋寫作畫面。</li>
-              <li><strong>右側回到頂端按鈕：</strong>新增小型懸浮箭頭，向下捲動時顯示；輸入期間暫時隱藏，停止輸入後重新顯示，點擊可平滑返回頁面頂端。</li>
-              <li><strong>手機版按鈕位置調整：</strong>調整懸浮箭頭尺寸與安全區域間距，避免按鈕占用整行版面。</li>
-              <li><strong>建置錯誤修正：</strong>修正輸入事件監聽器的 document 名稱衝突，明確使用瀏覽器的 window.document，排除 TypeScript 編譯錯誤。</li>
+              <li><strong>寫作數據中心：</strong>整合每日字數目標與寫作統計，顯示今日新增字數、目標完成率及剩餘字數。</li>
+              <li><strong>每日目標與提醒：</strong>可自訂每日目標、啟用或關閉提醒及設定提醒時間；網站開啟時依設定時間顯示提醒。</li>
+              <li><strong>每日自動歸零：</strong>依裝置當地日期於 00:00 切換新的一天，保留過往每日紀錄。</li>
+              <li><strong>週與月統計：</strong>新增本週、本月新增字數、連續寫作天數及近七日寫作圖表。</li>
+              <li><strong>匿名本機保存：</strong>統計資料保存在目前作品的瀏覽器本機，不需要註冊登入，也不增加伺服器請求。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -441,6 +457,11 @@ export function App() {
   const [paragraphSpacing, setParagraphSpacing] = useState(0.7);
   const [dailyGoal, setDailyGoal] = useState(1000);
   const [dailyBaseline, setDailyBaseline] = useState(0);
+  const [writingStats, setWritingStats] = useState<WritingStats>(emptyWritingStats);
+  const [statsToday, setStatsToday] = useState(localDateKey());
+  const statsDraftRef = useRef('');
+  const statsDocumentRef = useRef<string | null>(null);
+  const statsReminderMinuteRef = useRef('');
   const [outlineText, setOutlineText] = useState('');
   const [vocabulary, setVocabulary] = useState<string[]>([]);
   const [vocabularyDraft, setVocabularyDraft] = useState('');
@@ -1065,9 +1086,60 @@ export function App() {
     };
   }, [ready]);
 
+  useEffect(() => {
+    if (!activeProject) { setWritingStats(emptyWritingStats()); return; }
+    const key = `cloud-manuscript:${activeProject.id}:writing-stats`;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(key) || 'null') as Partial<WritingStats> | null;
+      setWritingStats({ ...emptyWritingStats(), ...saved, daily: saved?.daily && typeof saved.daily === 'object' ? saved.daily : {} });
+    } catch { setWritingStats(emptyWritingStats()); }
+  }, [activeProject?.id]);
+
+  useEffect(() => {
+    const refreshDateAndReminder = () => {
+      const today = localDateKey();
+      setStatsToday(today);
+      if (!activeProject || !writingStats.reminderEnabled || !writingStats.goalConfigured) return;
+      const currentTime = new Date();
+      const minute = `${String(currentTime.getHours()).padStart(2,'0')}:${String(currentTime.getMinutes()).padStart(2,'0')}`;
+      if (minute !== writingStats.reminderTime || statsReminderMinuteRef.current === `${today} ${minute}`) return;
+      statsReminderMinuteRef.current = `${today} ${minute}`;
+      if (writingStats.lastReminderDate !== today) {
+        setMessage(`每日寫作提醒：今日目標 ${writingStats.goal.toLocaleString()} 字，目前已新增 ${(writingStats.daily[today] || 0).toLocaleString()} 字。`);
+        const key = `cloud-manuscript:${activeProject.id}:writing-stats`;
+        const next = { ...writingStats, lastReminderDate: today };
+        setWritingStats(next);
+        try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* Keep this reminder for the current session. */ }
+      }
+    };
+    refreshDateAndReminder();
+    const timer = window.setInterval(refreshDateAndReminder, 30000);
+    return () => window.clearInterval(timer);
+  }, [activeProject?.id, writingStats]);
+
+  useEffect(() => {
+    statsDraftRef.current = draft;
+    statsDocumentRef.current = document?.id ?? null;
+  }, [document?.id]);
+
   const wordCount = useMemo(() => countWords(draft), [draft]);
   const characterCount = countCharacters(draft);
   const dailyProgress = Math.max(0, characterCount - dailyBaseline);
+  const todayWritingCount = writingStats.daily[statsToday] || 0;
+  const weekStart = (() => { const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate() - ((date.getDay() + 6) % 7)); return date; })();
+  const weekKeys = Array.from({ length: 7 }, (_, index) => { const date = new Date(weekStart); date.setDate(date.getDate() + index); return localDateKey(date); });
+  const weekWritingCount = weekKeys.reduce((sum, key) => sum + (writingStats.daily[key] || 0), 0);
+  const monthPrefix = statsToday.slice(0, 7);
+  const monthWritingCount = Object.entries(writingStats.daily).reduce((sum, [key, value]) => sum + (key.startsWith(monthPrefix) ? value : 0), 0);
+  const writingStreak = (() => { let streak = 0; const date = new Date(); if ((writingStats.daily[localDateKey(date)] || 0) === 0) date.setDate(date.getDate() - 1); while ((writingStats.daily[localDateKey(date)] || 0) > 0) { streak++; date.setDate(date.getDate() - 1); } return streak; })();
+  const recordWriting = (addedCharacters: number) => {
+    if (!activeProject || addedCharacters <= 0) return;
+    const key = `cloud-manuscript:${activeProject.id}:writing-stats`;
+    const today = localDateKey();
+    const next = { ...writingStats, daily: { ...writingStats.daily, [today]: (writingStats.daily[today] || 0) + addedCharacters } };
+    setWritingStats(next);
+    try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { setMessage('寫作統計無法儲存，請檢查瀏覽器儲存空間。'); }
+  };
   const toolStorageKey = (name: string) => `cloud-manuscript:${activeProject?.id ?? 'global'}:${name}`;
   function saveToolPreference(name: string, value: unknown) {
     try { window.localStorage.setItem(toolStorageKey(name), JSON.stringify(value)); } catch { setMessage('無法儲存設定，請檢查裝置儲存空間。'); }
@@ -1076,13 +1148,7 @@ export function App() {
     if (name === 'outline') setOutlineText(window.localStorage.getItem(toolStorageKey('outline')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('outline'))!) : '');
     if (name === 'vocabulary') setVocabulary(window.localStorage.getItem(toolStorageKey('vocabulary')) ? JSON.parse(window.localStorage.getItem(toolStorageKey('vocabulary'))!) : []);
     if (name === 'goal') {
-      setDailyGoal(Number(window.localStorage.getItem(toolStorageKey('goal')) || 1000));
-      const today = new Date().toLocaleDateString('sv-SE');
-      const baselineKey = toolStorageKey('daily-baseline');
-      const saved = JSON.parse(window.localStorage.getItem(baselineKey) || 'null') as { date: string; count: number } | null;
-      const baseline = saved?.date === today ? saved.count : characterCount;
-      setDailyBaseline(baseline);
-      if (saved?.date !== today) window.localStorage.setItem(baselineKey, JSON.stringify({ date: today, count: baseline }));
+      setDailyGoal(writingStats.goal || Number(window.localStorage.getItem(toolStorageKey('goal')) || 1000));
     }
     if (name === 'settings') {
       const breakSaved = JSON.parse(window.localStorage.getItem(toolStorageKey('break-reminder')) || 'null') as { enabled?: boolean; minutes?: number } | null;
@@ -1377,6 +1443,11 @@ export function App() {
               key={`${document?.id ?? activeSection.id}-${editorGeneration}`}
               value={draftEditorState || draft}
               onChange={(plainText, serializedState) => {
+                if (statsDocumentRef.current === document?.id) {
+                  const added = Math.max(0, countCharacters(plainText) - countCharacters(statsDraftRef.current));
+                  if (added > 0) recordWriting(added);
+                }
+                statsDraftRef.current = plainText;
                 setDraft(plainText);
                 setDraftEditorState(serializedState);
               }}
@@ -1440,7 +1511,16 @@ export function App() {
               {aiOutput && <div className="tool-actions"><button onClick={() => { void navigator.clipboard?.writeText(aiOutput); setMessage('AI 結果已複製。'); }}>複製結果</button><button onClick={() => { replaceManuscriptText(aiOutput); setToolPanel(null); setMessage('已將 AI 結果放入正文，請確認後儲存。'); }}>以結果取代正文</button></div>}
               <small>輸出上限是 token 參數，不等於保證中文字數；Vexa 免費服務可能依 IP 流量限制，未公布固定每日次數或字數額度。實際可用長度與服務穩定性依供應商及模型決定。預設 Vexa 使用免 Key 串流格式；自訂服務需支援相容的 SSE Chat 格式。</small>
             </div>}
-            {toolPanel === 'goal' && <div className="tool-content"><label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Number(event.target.value) || 1))} /><div className="goal-progress"><span>今日新增字數（目前章節）</span><strong>{dailyProgress.toLocaleString()} / {dailyGoal.toLocaleString()}</strong><div><i style={{width: Math.min(100, dailyProgress / dailyGoal * 100) + '%'}} /></div></div><small>以首次開啟每日目標時的目前章節字數作為起點，統計此章節之後增加的字元；不跨章節累計。</small><button onClick={() => { saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標已儲存。'); }}>儲存目標</button></div>}
+            {toolPanel === 'goal' && <div className="tool-content writing-stats-panel">
+              <section className="stats-today"><div><span>今日新增字數</span><strong>{todayWritingCount.toLocaleString()}</strong></div><div><span>每日目標</span><strong>{writingStats.goal.toLocaleString()}</strong></div><div className="goal-progress"><strong>{Math.min(100, Math.round(todayWritingCount / Math.max(1, writingStats.goal) * 100))}%</strong><div><i style={{width: Math.min(100, todayWritingCount / Math.max(1, writingStats.goal) * 100) + '%'}} /></div><small>{todayWritingCount >= writingStats.goal ? '今日目標已達成，做得好！' : `距離目標還差 ${(writingStats.goal - todayWritingCount).toLocaleString()} 字`}</small></div></section>
+              <label>每日字數目標</label><input type="number" min="1" max="100000" value={dailyGoal} onChange={(event) => setDailyGoal(Math.max(1, Math.min(100000, Number(event.target.value) || 1)))} />
+              <label className="stats-check"><input type="checkbox" checked={writingStats.reminderEnabled} onChange={(event) => setWritingStats((value) => ({...value, reminderEnabled:event.target.checked}))} /> 啟用每日寫作提醒</label>
+              <label>每日提醒時間</label><input type="time" value={writingStats.reminderTime} onChange={(event) => setWritingStats((value) => ({...value, reminderTime:event.target.value}))} />
+              <small>提醒只會在網站保持開啟時顯示；瀏覽器關閉或裝置休眠時不會在背景推播。每日統計依裝置當地時間於 00:00 自動切換新的一天。</small>
+              <button onClick={() => { const next = {...writingStats, goal:dailyGoal, goalConfigured:true}; setWritingStats(next); try { window.localStorage.setItem(`cloud-manuscript:${activeProject?.id ?? 'global'}:writing-stats`, JSON.stringify(next)); } catch { setMessage('無法儲存每日目標設定。'); return; } saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標與提醒設定已儲存。'); }}>儲存目標與提醒</button>
+              <div className="stats-summary"><h4>寫作統計</h4><div className="stats-grid"><div><span>本週新增</span><strong>{weekWritingCount.toLocaleString()}</strong></div><div><span>本月新增</span><strong>{monthWritingCount.toLocaleString()}</strong></div><div><span>連續寫作</span><strong>{writingStreak} 天</strong></div></div></div>
+              <div className="stats-summary"><h4>近七日紀錄</h4><div className="stats-bars">{weekKeys.map((key) => <div className="stats-bar-item" key={key}><span>{key.slice(5)}</span><i><b style={{height:`${Math.min(100, (writingStats.daily[key] || 0) / Math.max(1, ...weekKeys.map((day) => writingStats.daily[day] || 0)) * 100)}%`}} /></i><strong>{(writingStats.daily[key] || 0).toLocaleString()}</strong></div>)}</div></div>
+            </div>}
             {toolPanel === 'spacing' && <div className="tool-content spacing-settings">
               <p>調整目前作品的正文行距與段落間距，只改變畫面排版，不會插入或刪除正文空行。</p>
               <label>行距：{lineHeight.toFixed(2)} 倍</label>
