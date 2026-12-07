@@ -93,6 +93,8 @@ h1{margin:14px 0;font-size:clamp(34px,7vw,54px);line-height:1.15;letter-spacing:
  background:rgba(255,254,250,.96);box-shadow:0 8px 30px rgba(40,48,43,.13);
  backdrop-filter:blur(16px)
 }
+.focus-toolbar{transition:opacity .2s ease,transform .2s ease,visibility .2s ease}
+.focus-toolbar-hidden{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,12px)}
 .focus-tool{min-height:38px;padding:0 10px;border-radius:10px;background:transparent;color:var(--accent-strong);font-size:12px;white-space:nowrap}
 .focus-tool.primary{background:var(--accent-strong);color:white}
 .focus-toolbar-title{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:12px;font-weight:700;text-align:center}
