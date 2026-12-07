@@ -304,6 +304,12 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.9</span></div>
+            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.9</p>
+            <ul>
+              <li><strong>緊急修正：</strong>修正作品搜尋初始化順序，避免搜尋狀態尚未建立便被讀取，導致頁面載入時發生錯誤。</li>
+              <li><strong>載入穩定性：</strong>將搜尋篩選計算移至相關狀態初始化之後，恢復首頁及作品編輯器正常載入。</li>
+            </ul>
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
             <p className="about-update-date">2026 年 12 月 7 日｜v2.1.8</p>
             <ul>
@@ -423,7 +429,6 @@ function BackToTopButton() {
 export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
-  const filteredWorks = projects.filter((project) => project.title.toLocaleLowerCase().includes(worksSearch.trim().toLocaleLowerCase()));
   const [sections, setSections] = useState<StorySection[]>([]);
   const [activeSection, setActiveSection] = useState<StorySection | null>(null);
   const [document, setDocument] = useState<ManuscriptDocument | null>(null);
@@ -437,6 +442,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [worksMenuOpen, setWorksMenuOpen] = useState(false);
   const [worksSearch, setWorksSearch] = useState('');
+  const filteredWorks = projects.filter((project) => project.title.toLocaleLowerCase().includes(worksSearch.trim().toLocaleLowerCase()));
   const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
