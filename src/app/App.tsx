@@ -304,6 +304,13 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
+            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.8</p>
+            <ul>
+              <li><strong>搜尋作品：</strong>在「我的作品」面板新增即時搜尋，可依作品名稱的完整或部分文字快速篩選，不區分英文字母大小寫。</li>
+              <li><strong>搜尋操作：</strong>提供一鍵清除搜尋，快速回到完整作品清單；沒有符合項目時顯示清楚提示。</li>
+              <li><strong>跨裝置支援：</strong>手機、平板及電腦版共用搜尋功能，不影響原有的繼續寫作、改名及刪除操作。</li>
+            </ul>
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.7</span></div>
             <p className="about-update-date">2026 年 12 月 7 日｜v2.1.7</p>
             <ul>
@@ -416,6 +423,7 @@ function BackToTopButton() {
 export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
+  const filteredWorks = projects.filter((project) => project.title.toLocaleLowerCase().includes(worksSearch.trim().toLocaleLowerCase()));
   const [sections, setSections] = useState<StorySection[]>([]);
   const [activeSection, setActiveSection] = useState<StorySection | null>(null);
   const [document, setDocument] = useState<ManuscriptDocument | null>(null);
@@ -428,6 +436,7 @@ export function App() {
   const [inspirationIndex, setInspirationIndex] = useState(0);
   const [ready, setReady] = useState(false);
   const [worksMenuOpen, setWorksMenuOpen] = useState(false);
+  const [worksSearch, setWorksSearch] = useState('');
   const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -1406,9 +1415,10 @@ export function App() {
           <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
           <aside className="works-menu-drawer" aria-label="作品選單">
             <div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div>
+            <div className="works-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div>
             <div className="works-menu-current"><small>目前正在寫作</small><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
             <div className="works-menu-list">
-              {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) =>
+              {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">沒有找到符合的作品</p> : filteredWorks.map((project) =>
                 <div className="works-menu-entry" key={project.id}><button className={project.id === activeProject.id ? 'works-menu-item active' : 'works-menu-item'} onClick={() => { setWorksMenuOpen(false); if (project.id !== activeProject.id) void openProject(project); }}>
                   <span>{project.title}</span><small>{project.id === activeProject.id ? '目前作品' : '繼續寫作 →'}</small>
                 </button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>
@@ -1560,7 +1570,7 @@ export function App() {
   return (
     <main className="app-shell">
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></header>
-      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : projects.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
+      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">沒有找到符合的作品</p> : filteredWorks.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       <section className="desk desk-redesigned" aria-labelledby="desk-title">
         <div className="desk-hero">
