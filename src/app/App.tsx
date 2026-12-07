@@ -456,7 +456,6 @@ export function App() {
   const [lineHeight, setLineHeight] = useState(1.8);
   const [paragraphSpacing, setParagraphSpacing] = useState(0.7);
   const [dailyGoal, setDailyGoal] = useState(1000);
-  const [dailyBaseline, setDailyBaseline] = useState(0);
   const [writingStats, setWritingStats] = useState<WritingStats>(emptyWritingStats);
   const [statsToday, setStatsToday] = useState(localDateKey());
   const statsDraftRef = useRef('');
@@ -1091,7 +1090,8 @@ export function App() {
     const key = `cloud-manuscript:${activeProject.id}:writing-stats`;
     try {
       const saved = JSON.parse(window.localStorage.getItem(key) || 'null') as Partial<WritingStats> | null;
-      setWritingStats({ ...emptyWritingStats(), ...saved, daily: saved?.daily && typeof saved.daily === 'object' ? saved.daily : {} });
+      const legacyGoal = Number(window.localStorage.getItem(`cloud-manuscript:${activeProject.id}:goal`) || 1000);
+      setWritingStats({ ...emptyWritingStats(), goal: Number.isFinite(legacyGoal) && legacyGoal > 0 ? legacyGoal : 1000, ...saved, daily: saved?.daily && typeof saved.daily === 'object' ? saved.daily : {} });
     } catch { setWritingStats(emptyWritingStats()); }
   }, [activeProject?.id]);
 
@@ -1124,7 +1124,6 @@ export function App() {
 
   const wordCount = useMemo(() => countWords(draft), [draft]);
   const characterCount = countCharacters(draft);
-  const dailyProgress = Math.max(0, characterCount - dailyBaseline);
   const todayWritingCount = writingStats.daily[statsToday] || 0;
   const weekStart = (() => { const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate() - ((date.getDay() + 6) % 7)); return date; })();
   const weekKeys = Array.from({ length: 7 }, (_, index) => { const date = new Date(weekStart); date.setDate(date.getDate() + index); return localDateKey(date); });
