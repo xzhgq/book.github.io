@@ -349,31 +349,31 @@ function BackToTopButton() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    let typingTimer: number | undefined;
+    let typingUntil = 0;
+
     const update = () => {
       const scrollTop = Math.max(window.scrollY, document.documentElement.scrollTop, document.body.scrollTop);
-      const activeElement = document.activeElement;
-      const isTyping = activeElement instanceof HTMLElement
-        && (activeElement.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(activeElement.tagName));
-      const viewport = window.visualViewport;
-      const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
-      setVisible(scrollTop > 420 && !isTyping && !keyboardOpen);
+      setVisible(scrollTop > 420 && Date.now() >= typingUntil);
+    };
+
+    const handleTyping = () => {
+      typingUntil = Date.now() + 1500;
+      setVisible(false);
+      if (typingTimer !== undefined) window.clearTimeout(typingTimer);
+      typingTimer = window.setTimeout(update, 1500);
     };
 
     update();
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
-    window.visualViewport?.addEventListener('resize', update);
-    window.visualViewport?.addEventListener('scroll', update);
-    document.addEventListener('focusin', update);
-    document.addEventListener('focusout', update);
+    document.addEventListener('input', handleTyping, true);
 
     return () => {
+      if (typingTimer !== undefined) window.clearTimeout(typingTimer);
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
-      window.visualViewport?.removeEventListener('resize', update);
-      window.visualViewport?.removeEventListener('scroll', update);
-      document.removeEventListener('focusin', update);
-      document.removeEventListener('focusout', update);
+      document.removeEventListener('input', handleTyping, true);
     };
   }, []);
 
