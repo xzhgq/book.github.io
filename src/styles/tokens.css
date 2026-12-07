@@ -817,17 +817,24 @@ button { touch-action: manipulation; }
 
 
 /* Floating return-to-top control for long-form writing. */
-.back-to-top{
-  position:fixed;
-  right:max(16px,env(safe-area-inset-right) + 10px);
-  bottom:max(22px,env(safe-area-inset-bottom) + 18px);
-  z-index:18;
-  display:grid;
-  place-items:center;
-  width:48px;
-  height:48px;
-  min-height:48px;
-  padding:0;
+.writing-app .back-to-top{
+  position:fixed !important;
+  left:auto !important;
+  right:max(14px,calc(env(safe-area-inset-right) + 10px)) !important;
+  top:auto !important;
+  bottom:max(90px,calc(env(safe-area-inset-bottom) + 86px)) !important;
+  z-index:100 !important;
+  display:grid !important;
+  flex:0 0 48px !important;
+  place-items:center !important;
+  width:48px !important;
+  min-width:48px !important;
+  max-width:48px !important;
+  height:48px !important;
+  min-height:48px !important;
+  max-height:48px !important;
+  margin:0 !important;
+  padding:0 !important;
   border:1px solid color-mix(in srgb,var(--surface) 42%,transparent);
   border-radius:50%;
   background:color-mix(in srgb,var(--accent-strong) 88%,transparent);
@@ -840,11 +847,11 @@ button { touch-action: manipulation; }
   backdrop-filter:blur(8px);
   transition:opacity .18s ease,transform .18s ease,background-color .18s ease;
 }
-.back-to-top:hover{opacity:1;transform:translateY(-2px)}
-.back-to-top:active{transform:scale(.96)}
-.back-to-top span{display:block;transform:translateY(-1px)}
+.writing-app .back-to-top:hover{opacity:1;transform:translateY(-2px)}
+.writing-app .back-to-top:active{transform:scale(.96)}
+.writing-app .back-to-top span{display:block;transform:translateY(-1px)}
 @media(max-width:720px){
-  .back-to-top{right:max(12px,env(safe-area-inset-right) + 6px);bottom:max(18px,env(safe-area-inset-bottom) + 14px);width:46px;height:46px;min-height:46px}
+  .writing-app .back-to-top{right:max(12px,calc(env(safe-area-inset-right) + 6px)) !important;bottom:max(86px,calc(env(safe-area-inset-bottom) + 82px)) !important;width:46px !important;min-width:46px !important;max-width:46px !important;height:46px !important;min-height:46px !important;max-height:46px !important;flex-basis:46px !important}
 }
 @media(prefers-reduced-motion:reduce){
   .back-to-top{transition:none}
