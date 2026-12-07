@@ -304,19 +304,6 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.9</span></div>
-            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.9</p>
-            <ul>
-              <li><strong>緊急修正：</strong>修正作品搜尋初始化順序，避免搜尋狀態尚未建立便被讀取，導致頁面載入時發生錯誤。</li>
-              <li><strong>載入穩定性：</strong>將搜尋篩選計算移至相關狀態初始化之後，恢復首頁及作品編輯器正常載入。</li>
-            </ul>
-            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
-            <p className="about-update-date">2026 年 12 月 7 日｜v2.1.8</p>
-            <ul>
-              <li><strong>搜尋作品：</strong>在「我的作品」面板新增即時搜尋，可依作品名稱的完整或部分文字快速篩選，不區分英文字母大小寫。</li>
-              <li><strong>搜尋操作：</strong>提供一鍵清除搜尋，快速回到完整作品清單；沒有符合項目時顯示清楚提示。</li>
-              <li><strong>跨裝置支援：</strong>手機、平板及電腦版共用搜尋功能，不影響原有的繼續寫作、改名及刪除操作。</li>
-            </ul>
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.7</span></div>
             <p className="about-update-date">2026 年 12 月 7 日｜v2.1.7</p>
             <ul>
@@ -325,6 +312,10 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>每日自動歸零：</strong>依裝置當地日期於 00:00 切換新的一天，保留過往每日紀錄。</li>
               <li><strong>週與月統計：</strong>新增本週、本月新增字數、連續寫作天數及近七日寫作圖表。</li>
               <li><strong>匿名本機保存：</strong>統計資料保存在目前作品的瀏覽器本機，不需要註冊登入，也不增加伺服器請求。</li>
+              <li><strong>搜尋作品：</strong>在「我的作品」面板新增即時搜尋，可依作品名稱的完整或部分文字快速篩選，不區分英文字母大小寫。</li>
+              <li><strong>搜尋操作：</strong>提供一鍵清除搜尋，快速回到完整作品清單；沒有符合項目時顯示清楚提示。</li>
+              <li><strong>跨裝置支援：</strong>手機、平板及電腦版共用搜尋功能，不影響原有的繼續寫作、改名及刪除操作。</li>
+              <li><strong>搜尋載入修正：</strong>調整搜尋狀態與篩選計算的初始化順序，修正頁面載入時的 JavaScript 錯誤，恢復首頁及作品編輯器正常載入。</li>
             </ul>
           </section>
           <section className="about-section about-update">
