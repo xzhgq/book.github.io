@@ -262,7 +262,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
           <section className="about-section">
             <h3>🚀 如何開始使用</h3>
-            <ol><li>開啟官方網站：<a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
+            <ol><li>開啟官方網站：<a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
             <p>不需要一次學會所有功能，也不必為了開始寫作做太多準備。<strong>從第一句開始就好。</strong></p>
           </section>
           <section className="about-section">
@@ -289,7 +289,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎透過公開回饋站與我們聯絡。</p>
             <p><strong>公開回饋站：</strong><br/><a href="https://github.com/xzhgq/booktw.com" target="_blank" rel="noreferrer">https://github.com/xzhgq/booktw.com</a></p>
             <p><strong>回饋說明：</strong><br/><a href="https://github.com/xzhgq/booktw.com#如何提供回饋" target="_blank" rel="noreferrer">查看 README.md 反饋方式</a></p>
-            <p><strong>官方網站：</strong><br/><a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></p>
+            <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>
             <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
           </section>
           <section className="about-section">
