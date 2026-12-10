@@ -455,71 +455,9 @@ export function App() {
   const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
-  const [focusToolbarHidden, setFocusToolbarHidden] = useState(false);
 
-  const leaveFocusMode = () => {
-    setFocusMode(false);
-    setFocusToolbarHidden(false);
-  };
-
-  // Keep focus mode inside the normal page layout on every browser.
-  // Native Fullscreen API has inconsistent rendering and keyboard behavior
-  // across browser engines, especially around editable content.
-  const toggleFocusMode = () => {
-    if (focusMode) {
-      leaveFocusMode();
-      return;
-    }
-    setFocusMode(true);
-    setFocusToolbarHidden(false);
-  };
-
-  useEffect(() => {
-    if (!focusMode) {
-      setFocusToolbarHidden(false);
-      return;
-    }
-    let toolbarTimer: number | undefined;
-    const clearToolbarTimer = () => {
-      if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
-    };
-    const hideToolbarTemporarily = () => {
-      setFocusToolbarHidden(true);
-      clearToolbarTimer();
-      toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(false), 2200);
-    };
-    const handleEditorInput = (event: Event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLElement) || !target.closest('.manuscript')) return;
-      hideToolbarTemporarily();
-    };
-    const handleScroll = (event: Event) => {
-      const target = event.target;
-      if (target === window.document || target === window.document.scrollingElement || (target instanceof HTMLElement && target.closest('.writing-app'))) {
-        hideToolbarTemporarily();
-      }
-    };
-    const handleEditorTap = (event: Event) => {
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest('.manuscript')) {
-        setFocusToolbarHidden(false);
-        clearToolbarTimer();
-        toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(true), 2200);
-      }
-    };
-
-    window.addEventListener('scroll', hideToolbarTemporarily, { passive: true });
-    window.document.addEventListener('scroll', handleScroll, { passive: true, capture: true });
-    window.document.addEventListener('input', handleEditorInput, true);
-    window.document.addEventListener('pointerdown', handleEditorTap, true);
-    return () => {
-      clearToolbarTimer();
-      window.removeEventListener('scroll', hideToolbarTemporarily);
-      window.document.removeEventListener('scroll', handleScroll, true);
-      window.document.removeEventListener('input', handleEditorInput, true);
-      window.document.removeEventListener('pointerdown', handleEditorTap, true);
-    };
-  }, [focusMode]);
+  const leaveFocusMode = () => setFocusMode(false);
+  const toggleFocusMode = () => setFocusMode((current) => !current);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
   const [fontFamily, setFontFamily] = useState('inherit');
@@ -1464,7 +1402,7 @@ export function App() {
 
   if (activeProject && activeSection) {
     return (
-      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${focusToolbarHidden ? ' focus-toolbar-hidden' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
+      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
@@ -1472,6 +1410,14 @@ export function App() {
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
           <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></div>
         </header>
+        {focusMode && <nav className="focus-toolbar" aria-label="專注寫作工具列">
+          <button type="button" className="focus-tool" aria-pressed={showFocusChapters} onClick={() => setShowFocusChapters((value) => !value)}>{showFocusChapters ? '收起章節' : '章節'}</button>
+          <span className="focus-toolbar-title">{activeSection.title}</span>
+          <span className={`focus-save ${saveState}`} role="status">{saveState === 'saving' ? '儲存中' : saveState === 'error' ? '儲存失敗' : '已儲存'}</span>
+          <button type="button" className="focus-tool" onClick={() => void saveNow()}>儲存</button>
+          <button type="button" className="focus-tool primary" onClick={() => void makeSnapshot()}>建立快照</button>
+          <button type="button" className="focus-tool" onClick={leaveFocusMode}>退出</button>
+        </nav>}
         {chaptersMenuOpen && <button type="button" className="chapter-menu-backdrop" aria-label="關閉章節選單" onClick={() => setChaptersMenuOpen(false)} />}
         {worksMenuOpen && <div className="works-menu-layer">
           <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
@@ -1615,14 +1561,6 @@ export function App() {
                 <button onClick={() => void restoreSnapshot(snapshot)}>還原</button>
               </li>)}</ul>}
           </section>
-        </div>}
-        {focusMode && <div className={`focus-toolbar${focusToolbarHidden ? " focus-toolbar-hidden" : ""}`} role="toolbar" aria-label="專注寫作工具列">
-          <button className="focus-tool" onClick={() => setShowFocusChapters((value) => !value)}>{showFocusChapters ? '收起章節' : '章節'}</button>
-          <span className="focus-toolbar-title">{activeSection.title}</span>
-          <span className={`focus-save ${saveState}`}>{saveState === 'saving' ? '儲存中' : saveState === 'error' ? '儲存失敗' : '已儲存'}</span>
-          <button className="focus-tool" onClick={() => void saveNow()}>立即儲存</button>
-          <button className="focus-tool primary" onClick={() => void makeSnapshot()}>建立快照</button>
-          <button className="focus-tool" onClick={leaveFocusMode}>完成</button>
         </div>}
         <BackToTopButton />
       </main>
