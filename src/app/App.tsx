@@ -304,7 +304,6 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
-          <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
             <p className="about-update-date">2026 年 12 月 11 日｜v2.1.8</p>
             <ul>
@@ -313,6 +312,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>安全退出：</strong>可透過「完成」按鈕退出全螢幕；若瀏覽器拒絕全螢幕請求，仍可正常使用專注模式。</li>
             </ul>
           </section>
+          <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.7</span></div>
             <p className="about-update-date">2026 年 12 月 7 日｜v2.1.7</p>
             <ul>
