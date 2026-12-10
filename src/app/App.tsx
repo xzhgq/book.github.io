@@ -305,11 +305,13 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         </div> : <div className="about-body">
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
-            <p className="about-update-date">2026 年 12 月 11 日｜v2.1.8</p>
+            <p className="about-update-date">2026 年 12 月 10 日｜v2.1.8</p>
             <ul>
-              <li><strong>專注模式全螢幕：</strong>在支援 Fullscreen API 的瀏覽器中，進入專注模式時嘗試隱藏瀏覽器介面，提供更完整的寫作畫面。</li>
-              <li><strong>Android 瀏覽器相容：</strong>加入標準全螢幕及部分 WebKit 相容處理；不支援原生全螢幕的瀏覽器會保留原有頁面內專注模式。</li>
-              <li><strong>安全退出：</strong>可透過「完成」按鈕退出全螢幕；若瀏覽器拒絕全螢幕請求，仍可正常使用專注模式。</li>
+              <li><strong>專注模式工具列：</strong>捲動正文或輸入文字時自動收起上方與下方工具列，停止操作後約 2.2 秒重新顯示，減少介面遮擋。</li>
+              <li><strong>Android 與手機相容：</strong>手機及觸控裝置改用頁面內專注模式，不強制呼叫原生全螢幕，降低部分瀏覽器全黑、鍵盤無法輸入的問題；瀏覽器上下控制列仍由瀏覽器自行管理。</li>
+              <li><strong>桌面全螢幕與安全退出：</strong>桌面瀏覽器支援時才嘗試原生全螢幕；請求失敗會退回頁面專注模式，並可透過「完成」退出。</li>
+              <li><strong>回到頂端修復：</strong>恢復右側懸浮按鈕，支援一般頁面及全螢幕捲動容器，點擊可返回正文頂端；輸入時暫時隱藏。</li>
+              <li><strong>既有寫作操作整合：</strong>保留立即儲存、建立快照、章節選單及先前的專注模式工具列自動隱藏調整。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -386,12 +388,23 @@ function BackToTopButton() {
     let typingTimer: number | undefined;
     let typingUntil = 0;
 
-    const update = () => {
-      const scrollTop = Math.max(window.scrollY, document.documentElement.scrollTop, document.body.scrollTop);
-      setVisible(scrollTop > 420 && Date.now() >= typingUntil);
+    const getFullscreenScroller = () => {
+      const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
+      const fullscreenElement = (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) as HTMLElement | null;
+      return fullscreenElement?.classList.contains('writing-app') ? fullscreenElement : null;
     };
 
-    const handleTyping = () => {
+    const update = () => {
+      const fullscreenScroller = getFullscreenScroller();
+      const scrollTop = fullscreenScroller
+        ? fullscreenScroller.scrollTop
+        : Math.max(window.scrollY, document.scrollingElement?.scrollTop ?? 0, document.documentElement.scrollTop, document.body.scrollTop);
+      setVisible(scrollTop > 320 && Date.now() >= typingUntil);
+    };
+
+    const handleTyping = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.closest('.manuscript')) return;
       typingUntil = Date.now() + 1500;
       setVisible(false);
       if (typingTimer !== undefined) window.clearTimeout(typingTimer);
@@ -400,12 +413,14 @@ function BackToTopButton() {
 
     update();
     window.addEventListener('scroll', update, { passive: true });
+    document.addEventListener('scroll', update, { passive: true, capture: true });
     window.addEventListener('resize', update);
     document.addEventListener('input', handleTyping, true);
 
     return () => {
       if (typingTimer !== undefined) window.clearTimeout(typingTimer);
       window.removeEventListener('scroll', update);
+      document.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
       document.removeEventListener('input', handleTyping, true);
     };
@@ -419,7 +434,14 @@ function BackToTopButton() {
       className="back-to-top"
       aria-label="回到頁面頂端"
       title="回到頂端"
-      onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+      onClick={() => {
+        const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
+        const fullscreenElement = (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) as HTMLElement | null;
+        const fullscreenScroller = fullscreenElement?.classList.contains('writing-app') ? fullscreenElement : null;
+        const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        if (fullscreenScroller) fullscreenScroller.scrollTo({ top: 0, behavior });
+        else window.scrollTo({ top: 0, behavior });
+      }}
     >
       <span aria-hidden="true">↑</span>
     </button>
@@ -450,12 +472,18 @@ export function App() {
 
   const leaveFocusMode = () => {
     setFocusMode(false);
+    setFocusToolbarHidden(false);
     if (window.document.fullscreenElement) {
       void window.document.exitFullscreen().catch(() => {});
       return;
     }
-    const legacyDocument = window.document as Document & { webkitExitFullscreen?: () => void };
-    legacyDocument.webkitExitFullscreen?.();
+    const legacyDocument = window.document as Document & { webkitExitFullscreen?: () => void | Promise<void> };
+    try {
+      const result = legacyDocument.webkitExitFullscreen?.();
+      if (result && typeof result.then === 'function') void result.catch(() => {});
+    } catch {
+      // The in-page focus layout is already exited even if a legacy API fails.
+    }
   };
 
   const toggleFocusMode = () => {
@@ -463,23 +491,45 @@ export function App() {
       leaveFocusMode();
       return;
     }
-    // Request fullscreen directly from the user's tap. Unsupported browsers
-    // retain the existing in-page focus layout as a safe fallback.
+
     const editor = window.document.querySelector<HTMLElement>('.writing-app');
-    const legacyEditor = editor as (HTMLElement & { webkitRequestFullscreen?: () => void }) | null;
+    const legacyEditor = editor as (HTMLElement & { webkitRequestFullscreen?: () => void | Promise<void> }) | null;
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 720;
+
+    // Mobile browsers keep their own address/navigation bars and keyboard
+    // behavior. Avoid native fullscreen there: several Android browsers render
+    // the fullscreen editing surface black or fail to restore keyboard input.
+    if (isTouchDevice) {
+      setFocusMode(true);
+      setFocusToolbarHidden(false);
+      return;
+    }
+
     try {
       if (editor?.requestFullscreen) {
-        const request = editor.requestFullscreen({ navigationUI: 'hide' });
-        setFocusMode(true);
-        void request.catch(() => {});
+        void editor.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+          setFocusMode(true);
+          setFocusToolbarHidden(false);
+        }).catch(() => {
+          setFocusMode(true);
+          setMessage('瀏覽器未提供原生全螢幕，已改用頁面專注模式。');
+        });
       } else if (legacyEditor?.webkitRequestFullscreen) {
-        legacyEditor.webkitRequestFullscreen();
-        setFocusMode(true);
+        const result = legacyEditor.webkitRequestFullscreen();
+        if (result && typeof result.then === 'function') {
+          void result.then(() => setFocusMode(true)).catch(() => {
+            setFocusMode(true);
+            setMessage('瀏覽器未提供原生全螢幕，已改用頁面專注模式。');
+          });
+        } else {
+          setFocusMode(true);
+        }
       } else {
         setFocusMode(true);
       }
     } catch {
       setFocusMode(true);
+      setMessage('瀏覽器未提供原生全螢幕，已改用頁面專注模式。');
     }
   };
 
@@ -499,21 +549,51 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!focusMode) {
+      setFocusToolbarHidden(false);
+      return;
+    }
     let toolbarTimer: number | undefined;
+    const clearToolbarTimer = () => {
+      if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
+    };
+    const hideToolbarTemporarily = () => {
+      setFocusToolbarHidden(true);
+      clearToolbarTimer();
+      toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(false), 2200);
+    };
     const handleEditorInput = (event: Event) => {
       const target = event.target;
       if (!(target instanceof HTMLElement) || !target.closest('.manuscript')) return;
-      setFocusToolbarHidden(true);
-      if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
-      toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(false), 2500);
+      hideToolbarTemporarily();
+    };
+    const handleScroll = (event: Event) => {
+      const target = event.target;
+      if (target === window.document || target === window.document.scrollingElement || (target instanceof HTMLElement && target.closest('.writing-app'))) {
+        hideToolbarTemporarily();
+      }
+    };
+    const handleEditorTap = (event: Event) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('.manuscript')) {
+        setFocusToolbarHidden(false);
+        clearToolbarTimer();
+        toolbarTimer = window.setTimeout(() => setFocusToolbarHidden(true), 2200);
+      }
     };
 
+    window.addEventListener('scroll', hideToolbarTemporarily, { passive: true });
+    window.document.addEventListener('scroll', handleScroll, { passive: true, capture: true });
     window.document.addEventListener('input', handleEditorInput, true);
+    window.document.addEventListener('pointerdown', handleEditorTap, true);
     return () => {
-      if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
+      clearToolbarTimer();
+      window.removeEventListener('scroll', hideToolbarTemporarily);
+      window.document.removeEventListener('scroll', handleScroll, true);
       window.document.removeEventListener('input', handleEditorInput, true);
+      window.document.removeEventListener('pointerdown', handleEditorTap, true);
     };
-  }, []);
+  }, [focusMode]);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
   const [fontFamily, setFontFamily] = useState('inherit');
@@ -1458,7 +1538,7 @@ export function App() {
 
   if (activeProject && activeSection) {
     return (
-      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
+      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${focusToolbarHidden ? ' focus-toolbar-hidden' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
