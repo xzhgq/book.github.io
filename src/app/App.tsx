@@ -484,6 +484,21 @@ export function App() {
   };
 
   useEffect(() => {
+    const syncFullscreenState = () => {
+      const fullscreenDocument = window.document as Document & { webkitFullscreenElement?: Element | null };
+      if (!window.document.fullscreenElement && !fullscreenDocument.webkitFullscreenElement) {
+        setFocusMode(false);
+      }
+    };
+    window.document.addEventListener('fullscreenchange', syncFullscreenState);
+    window.document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    return () => {
+      window.document.removeEventListener('fullscreenchange', syncFullscreenState);
+      window.document.removeEventListener('webkitfullscreenchange', syncFullscreenState);
+    };
+  }, []);
+
+  useEffect(() => {
     let toolbarTimer: number | undefined;
     const handleEditorInput = (event: Event) => {
       const target = event.target;
