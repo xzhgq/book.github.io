@@ -119,7 +119,7 @@
 
 🚀 如何開始使用
 
-    開啟官方網站：https://ruuo.pages.dev/
+    開啟官方網站：https://errorh.pages.dev/
     點擊左側「作品」選單。
     建立一部新的小說作品。
     進入作品後新增章節。
@@ -169,7 +169,7 @@
 https://github.com/xzhgq/booktw.com
 
 官方網站：
-https://ruuo.pages.dev/
+https://errorh.pages.dev/
 
 你的回饋，會成為雲朵手稿持續改善的重要參考。
 ❤️ 致每一位創作者
