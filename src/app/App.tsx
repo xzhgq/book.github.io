@@ -388,17 +388,8 @@ function BackToTopButton() {
     let typingTimer: number | undefined;
     let typingUntil = 0;
 
-    const getFullscreenScroller = () => {
-      const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
-      const fullscreenElement = (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) as HTMLElement | null;
-      return fullscreenElement?.classList.contains('writing-app') ? fullscreenElement : null;
-    };
-
     const update = () => {
-      const fullscreenScroller = getFullscreenScroller();
-      const scrollTop = fullscreenScroller
-        ? fullscreenScroller.scrollTop
-        : Math.max(window.scrollY, document.scrollingElement?.scrollTop ?? 0, document.documentElement.scrollTop, document.body.scrollTop);
+      const scrollTop = Math.max(window.scrollY, document.scrollingElement?.scrollTop ?? 0, document.documentElement.scrollTop, document.body.scrollTop);
       setVisible(scrollTop > 320 && Date.now() >= typingUntil);
     };
 
@@ -435,12 +426,8 @@ function BackToTopButton() {
       aria-label="回到頁面頂端"
       title="回到頂端"
       onClick={() => {
-        const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
-        const fullscreenElement = (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) as HTMLElement | null;
-        const fullscreenScroller = fullscreenElement?.classList.contains('writing-app') ? fullscreenElement : null;
         const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-        if (fullscreenScroller) fullscreenScroller.scrollTo({ top: 0, behavior });
-        else window.scrollTo({ top: 0, behavior });
+        window.scrollTo({ top: 0, behavior });
       }}
     >
       <span aria-hidden="true">↑</span>
@@ -473,80 +460,19 @@ export function App() {
   const leaveFocusMode = () => {
     setFocusMode(false);
     setFocusToolbarHidden(false);
-    if (window.document.fullscreenElement) {
-      void window.document.exitFullscreen().catch(() => {});
-      return;
-    }
-    const legacyDocument = window.document as Document & { webkitExitFullscreen?: () => void | Promise<void> };
-    try {
-      const result = legacyDocument.webkitExitFullscreen?.();
-      if (result && typeof result.then === 'function') void result.catch(() => {});
-    } catch {
-      // The in-page focus layout is already exited even if a legacy API fails.
-    }
   };
 
+  // Keep focus mode inside the normal page layout on every browser.
+  // Native Fullscreen API has inconsistent rendering and keyboard behavior
+  // across browser engines, especially around editable content.
   const toggleFocusMode = () => {
     if (focusMode) {
       leaveFocusMode();
       return;
     }
-
-    const editor = window.document.querySelector<HTMLElement>('.writing-app');
-    const legacyEditor = editor as (HTMLElement & { webkitRequestFullscreen?: () => void | Promise<void> }) | null;
-    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 720;
-
-    // Mobile browsers keep their own address/navigation bars and keyboard
-    // behavior. Avoid native fullscreen there: several Android browsers render
-    // the fullscreen editing surface black or fail to restore keyboard input.
-    if (isTouchDevice) {
-      setFocusMode(true);
-      setFocusToolbarHidden(false);
-      return;
-    }
-
-    try {
-      if (editor?.requestFullscreen) {
-        void editor.requestFullscreen({ navigationUI: 'hide' }).then(() => {
-          setFocusMode(true);
-          setFocusToolbarHidden(false);
-        }).catch(() => {
-          setFocusMode(true);
-          setMessage('瀏覽器未提供原生全螢幕，已改用頁面專注模式。');
-        });
-      } else if (legacyEditor?.webkitRequestFullscreen) {
-        const result = legacyEditor.webkitRequestFullscreen();
-        if (result && typeof result.then === 'function') {
-          void result.then(() => setFocusMode(true)).catch(() => {
-            setFocusMode(true);
-            setMessage('瀏覽器未提供原生全螢幕，已改用頁面專注模式。');
-          });
-        } else {
-          setFocusMode(true);
-        }
-      } else {
-        setFocusMode(true);
-      }
-    } catch {
-      setFocusMode(true);
-      setMessage('瀏覽器未提供原生全螢幕，已改用頁面專注模式。');
-    }
+    setFocusMode(true);
+    setFocusToolbarHidden(false);
   };
-
-  useEffect(() => {
-    const syncFullscreenState = () => {
-      const fullscreenDocument = window.document as Document & { webkitFullscreenElement?: Element | null };
-      if (!window.document.fullscreenElement && !fullscreenDocument.webkitFullscreenElement) {
-        setFocusMode(false);
-      }
-    };
-    window.document.addEventListener('fullscreenchange', syncFullscreenState);
-    window.document.addEventListener('webkitfullscreenchange', syncFullscreenState);
-    return () => {
-      window.document.removeEventListener('fullscreenchange', syncFullscreenState);
-      window.document.removeEventListener('webkitfullscreenchange', syncFullscreenState);
-    };
-  }, []);
 
   useEffect(() => {
     if (!focusMode) {
