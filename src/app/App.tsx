@@ -262,7 +262,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
           <section className="about-section">
             <h3>🚀 如何開始使用</h3>
-            <ol><li>開啟官方網站：<a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
+            <ol><li>開啟官方網站：<a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
             <p>不需要一次學會所有功能，也不必為了開始寫作做太多準備。<strong>從第一句開始就好。</strong></p>
           </section>
           <section className="about-section">
@@ -289,7 +289,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎透過公開回饋站與我們聯絡。</p>
             <p><strong>公開回饋站：</strong><br/><a href="https://github.com/xzhgq/booktw.com" target="_blank" rel="noreferrer">https://github.com/xzhgq/booktw.com</a></p>
             <p><strong>回饋說明：</strong><br/><a href="https://github.com/xzhgq/booktw.com#如何提供回饋" target="_blank" rel="noreferrer">查看 README.md 反饋方式</a></p>
-            <p><strong>官方網站：</strong><br/><a href="https://ruuo.pages.dev/" target="_blank" rel="noreferrer">https://ruuo.pages.dev/</a></p>
+            <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>
             <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
           </section>
           <section className="about-section">
@@ -303,6 +303,15 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
 
         </div> : <div className="about-body">
+          <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
+            <p className="about-update-date">2026 年 12 月 11 日｜v2.1.8</p>
+            <ul>
+              <li><strong>專注模式全螢幕：</strong>在支援 Fullscreen API 的瀏覽器中，進入專注模式時嘗試隱藏瀏覽器介面，提供更完整的寫作畫面。</li>
+              <li><strong>Android 瀏覽器相容：</strong>加入標準全螢幕及部分 WebKit 相容處理；不支援原生全螢幕的瀏覽器會保留原有頁面內專注模式。</li>
+              <li><strong>安全退出：</strong>可透過「完成」按鈕退出全螢幕；若瀏覽器拒絕全螢幕請求，仍可正常使用專注模式。</li>
+            </ul>
+          </section>
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.7</span></div>
             <p className="about-update-date">2026 年 12 月 7 日｜v2.1.7</p>
@@ -438,6 +447,56 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [focusToolbarHidden, setFocusToolbarHidden] = useState(false);
+
+  const leaveFocusMode = () => {
+    setFocusMode(false);
+    if (window.document.fullscreenElement) {
+      void window.document.exitFullscreen().catch(() => {});
+      return;
+    }
+    const legacyDocument = window.document as Document & { webkitExitFullscreen?: () => void };
+    legacyDocument.webkitExitFullscreen?.();
+  };
+
+  const toggleFocusMode = () => {
+    if (focusMode) {
+      leaveFocusMode();
+      return;
+    }
+    // Request fullscreen directly from the user's tap. Unsupported browsers
+    // retain the existing in-page focus layout as a safe fallback.
+    const editor = window.document.querySelector<HTMLElement>('.writing-app');
+    const legacyEditor = editor as (HTMLElement & { webkitRequestFullscreen?: () => void }) | null;
+    try {
+      if (editor?.requestFullscreen) {
+        const request = editor.requestFullscreen({ navigationUI: 'hide' });
+        setFocusMode(true);
+        void request.catch(() => {});
+      } else if (legacyEditor?.webkitRequestFullscreen) {
+        legacyEditor.webkitRequestFullscreen();
+        setFocusMode(true);
+      } else {
+        setFocusMode(true);
+      }
+    } catch {
+      setFocusMode(true);
+    }
+  };
+
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      const fullscreenDocument = window.document as Document & { webkitFullscreenElement?: Element | null };
+      if (!window.document.fullscreenElement && !fullscreenDocument.webkitFullscreenElement) {
+        setFocusMode(false);
+      }
+    };
+    window.document.addEventListener('fullscreenchange', syncFullscreenState);
+    window.document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    return () => {
+      window.document.removeEventListener('fullscreenchange', syncFullscreenState);
+      window.document.removeEventListener('webkitfullscreenchange', syncFullscreenState);
+    };
+  }, []);
 
   useEffect(() => {
     let toolbarTimer: number | undefined;
@@ -1403,7 +1462,7 @@ export function App() {
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
-          <button className="quiet-button writing-home-button" onClick={() => { void saveNow().finally(() => { writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); setWorksMenuOpen(false); setFocusMode(false); setShowFocusChapters(false); setToolPanel(null); setSnapshotOpen(false); }); }}>回首頁</button>
+          <button className="quiet-button writing-home-button" onClick={() => { void saveNow().finally(() => { writeEditorLocation(undefined, undefined, true); setActiveProject(null); setActiveSection(null); setDocument(null); setWorksMenuOpen(false); leaveFocusMode(); setShowFocusChapters(false); setToolPanel(null); setSnapshotOpen(false); }); }}>回首頁</button>
           <div className="writing-heading"><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
           <div className="writing-actions"><button className="gear-button" aria-label="更多工具與設定" onClick={() => setToolPanel('settings')}>⚙</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></div>
         </header>
@@ -1471,7 +1530,7 @@ export function App() {
               {(message || libraryNotice) && <p className="library-notice" role="status">{message || libraryNotice}</p>}
               <div className="settings-group"><strong>編輯工具</strong><div className="settings-grid">
                 <button onClick={() => { setToolPanel(null); void openSnapshotHistory(); }}>版本紀錄</button>
-                <button onClick={() => { setFocusMode((value) => !value); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button>
+                <button onClick={() => { toggleFocusMode(); setToolPanel(null); }}>{focusMode ? '退出專注模式' : '專注模式'}</button>
                 <button onClick={() => openTool('break-settings')}>寫作休息</button>
                 <button onClick={() => openTool('speech-settings')}>語音朗讀</button>
               </div></div>
@@ -1557,7 +1616,7 @@ export function App() {
           <span className={`focus-save ${saveState}`}>{saveState === 'saving' ? '儲存中' : saveState === 'error' ? '儲存失敗' : '已儲存'}</span>
           <button className="focus-tool" onClick={() => void saveNow()}>立即儲存</button>
           <button className="focus-tool primary" onClick={() => void makeSnapshot()}>建立快照</button>
-          <button className="focus-tool" onClick={() => setFocusMode(false)}>完成</button>
+          <button className="focus-tool" onClick={leaveFocusMode}>完成</button>
         </div>}
         <BackToTopButton />
       </main>
