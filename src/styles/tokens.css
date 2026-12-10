@@ -95,6 +95,17 @@ h1{margin:14px 0;font-size:clamp(34px,7vw,54px);line-height:1.15;letter-spacing:
 }
 .focus-toolbar{transition:opacity .2s ease,transform .2s ease,visibility .2s ease}
 .focus-toolbar-hidden{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,12px)}
+/* Native fullscreen on browsers that expose the Fullscreen API. The
+   in-page focus layout remains the fallback on browsers that do not. */
+.writing-app:fullscreen,
+.writing-app:-webkit-full-screen{
+  width:100%;height:100vh;height:100dvh;min-height:100dvh;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+  background:var(--paper);
+}
+.writing-app:fullscreen .writing-header,
+.writing-app:-webkit-full-screen .writing-header{top:0}
 .focus-tool{min-height:38px;padding:0 10px;border-radius:10px;background:transparent;color:var(--accent-strong);font-size:12px;white-space:nowrap}
 .focus-tool.primary{background:var(--accent-strong);color:white}
 .focus-toolbar-title{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:12px;font-weight:700;text-align:center}
