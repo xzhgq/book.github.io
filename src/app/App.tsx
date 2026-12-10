@@ -305,7 +305,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         </div> : <div className="about-body">
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
-            <p className="about-update-date">2026 年 12 月 11 日｜v2.1.8</p>
+            <p className="about-update-date">2026 年 12 月 10 日｜v2.1.8</p>
             <ul>
               <li><strong>專注模式工具列：</strong>捲動正文或輸入文字時自動收起上方與下方工具列，停止操作後約 2.2 秒重新顯示，減少介面遮擋。</li>
               <li><strong>Android 與手機相容：</strong>手機及觸控裝置改用頁面內專注模式，不強制呼叫原生全螢幕，降低部分瀏覽器全黑、鍵盤無法輸入的問題；瀏覽器上下控制列仍由瀏覽器自行管理。</li>
@@ -549,6 +549,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!focusMode) {
+      setFocusToolbarHidden(false);
+      return;
+    }
     let toolbarTimer: number | undefined;
     const clearToolbarTimer = () => {
       if (toolbarTimer !== undefined) window.clearTimeout(toolbarTimer);
@@ -589,7 +593,7 @@ export function App() {
       window.document.removeEventListener('input', handleEditorInput, true);
       window.document.removeEventListener('pointerdown', handleEditorTap, true);
     };
-  }, []);
+  }, [focusMode]);
   const [toolPanel, setToolPanel] = useState<string | null>(null);
   const [readingMode, setReadingMode] = useState(false);
   const [fontFamily, setFontFamily] = useState('inherit');
