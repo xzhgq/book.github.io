@@ -215,7 +215,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <nav className="about-tabs" aria-label="關於資訊">
           <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
           <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
-          <a className="about-feedback-link" href="https://github.com/xzhgq/booktw.com">請聯絡我們</a>
+          <a className="about-feedback-link" href="https://web.libera.chat/##zhtwq">請聯絡我們</a>
         </nav>
         {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
