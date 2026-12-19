@@ -366,7 +366,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
         </div>}
         <footer className="about-footer">
-          <a href="https://github.com/xzhgq/booktw.com" target="_blank" rel="noreferrer">反饋／聯絡我們</a>
+          <a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">反饋／聯絡我們</a>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
         </footer>
       </section>
