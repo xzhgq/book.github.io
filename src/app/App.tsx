@@ -215,7 +215,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <nav className="about-tabs" aria-label="關於資訊">
           <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
           <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
-          <a className="about-feedback-link" href="zhtwq@outlook.com">請聯絡我們</a>
+          <a className="about-feedback-link" href="https://web.libera.chat/##zhtwq">請聯絡我們</a>
         </nav>
         {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
@@ -287,8 +287,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <section className="about-section">
             <h3>🗺️ 八、聯絡與交流</h3>
             <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎透過公開回饋站與我們聯絡。</p>
-            <p><strong>公開回饋站：</strong><br/><a href="https://github.com/xzhgq/booktw.com" target="_blank" rel="noreferrer">https://github.com/xzhgq/booktw.com</a></p>
-            <p><strong>回饋說明：</strong><br/><a href="https://github.com/xzhgq/booktw.com#如何提供回饋" target="_blank" rel="noreferrer">查看 README.md 反饋方式</a></p>
+            <p><strong>公開回饋站：</strong><br/><a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">https://github.com/xzhgq/booktw.com</a></p>
+            <p><strong>回饋說明：</strong><br/><a href="https://web.libera.chat/##zhtwq#如何提供回饋" target="_blank" rel="noreferrer">查看 README.md 反饋方式</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>
             <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
           </section>
