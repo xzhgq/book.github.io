@@ -951,3 +951,7 @@ button:disabled{opacity:.62}
 .feedback-admin-tabs{display:flex;gap:8px;margin:14px 0 4px}
 .feedback-admin-tabs button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .feedback-admin-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.admin-page .admin-card{max-width:760px;margin:28px auto;padding:22px}
+.admin-page h1{margin:0 0 14px;font-size:24px}
+.admin-page label{display:grid;gap:6px;margin-bottom:12px;font-size:14px}
+.admin-page input[type="password"]{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:inherit}
