@@ -252,7 +252,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <h4>💾 四、備份與匯出</h4>
             <p>作品是作者長時間累積的心血，因此備份與資料保存同樣重要。</p>
             <ul>
-              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯入 TXT 到目前章節，或匯入 EPUB 建立完整作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 EPUB。</li><li>匯出整本作品 Word。</li><li>匯出整本作品 EPUB。</li>
+              <li>匯出全部作品的 JSON 完整備份。</li><li>匯入 JSON 備份。</li><li>還原備份時建立新的作品，不直接覆蓋原有作品。</li><li>匯入 TXT 到目前章節，或匯入 EPUB 建立完整作品。</li><li>匯出整本作品 TXT。</li><li>匯出整本作品 EPUB。</li><li>匯出整本作品 Word。</li>
             </ul>
             <p><strong>備份建議：</strong>建議定期匯出 JSON 完整備份，尤其是在完成重要章節、進行大量修改，或更換裝置之前，為自己的作品多留一份保障。</p>
             <h4>🌙 五、主題與跨裝置介面</h4>
@@ -262,7 +262,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
           <section className="about-section">
             <h3>🚀 如何開始使用</h3>
-            <ol><li>開啟官方網站：<a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></li><li>點擊左側「作品」選單。</li><li>建立一部新的小說作品。</li><li>進入作品後新增章節。</li><li>打開章節，即可開始寫作。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
+            <ol><li>開啟官方網站：<a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></li><li>在首頁選擇作品類型，輸入作品名稱，按「建立作品」。</li><li>進入作品後即可在第一章開始寫作，也可以新增章節。</li><li>之後回來時，在首頁「最近作品」點作品，或點頂部「作品」選單，就能繼續寫。</li><li>可依照需要使用大綱、詞彙庫、每日目標及其他寫作工具。</li></ol>
             <p>不需要一次學會所有功能，也不必為了開始寫作做太多準備。<strong>從第一句開始就好。</strong></p>
           </section>
           <section className="about-section">
@@ -278,17 +278,17 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <section className="about-section">
             <h3>📜 七、使用條款與隱私說明</h3>
             <p><strong>免費使用與帳號：</strong>雲朵手稿目前提供免費網頁寫作功能，不要求註冊帳號。使用者應自行保管作品備份，並確保上傳或匯入的內容具有合法使用權。</p>
-            <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。</p>
-            <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在分享或備份作品前確認內容及資料的安全性。</p>
+            <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。只有在你主動使用 AI 助手並按下送出時，輸入內容才會送往外部 AI 服務處理。</p>
+            <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在備份作品前確認內容及資料的安全性。</p>
             <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
-            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請前往公開回饋站「反饋／聯絡我們」頁面留言。請勿提交私人作品內容、密碼或其他敏感資料。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，歡迎到我們的 IRC 聊天室留言（連結見下方「聯絡與交流」）。請勿提交私人作品內容、密碼或其他敏感資料。</p>
             <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
           </section>
           <section className="about-section">
             <h3>🗺️ 八、聯絡與交流</h3>
-            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎透過公開回饋站與我們聯絡。</p>
-            <p><strong>公開回饋站：</strong><br/><a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">https://web.libera.chat/##zhtwq</a></p>
-            <p><strong>回饋說明：</strong><br/><a href="https://web.libera.chat/##zhtwq#如何提供回饋" target="_blank" rel="noreferrer">查看 README.md 反饋方式</a></p>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎來 IRC 聊天室找我們聊聊。IRC 是一種即時文字聊天室，點下面的連結、取一個暱稱就能進入留言，不用註冊帳號；站長不一定隨時在線上，留言後請稍等回覆。</p>
+            <p><strong>IRC 聊天室（Libera Chat ##zhtwq）：</strong><br/><a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">https://web.libera.chat/##zhtwq</a></p>
+            <p><strong>專案 README：</strong><br/><a href="https://github.com/xzhgq/book.github.io" target="_blank" rel="noreferrer">https://github.com/xzhgq/book.github.io</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>
             <p>你的回饋，會成為雲朵手稿持續改善的重要參考。</p>
           </section>
@@ -456,6 +456,23 @@ export function App() {
   const filteredWorks = projects.filter((project) => project.title.toLocaleLowerCase().includes(worksSearch.trim().toLocaleLowerCase()));
   const [chaptersMenuOpen, setChaptersMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  // 站內確認對話框：不依賴 window.confirm / prompt（部分瀏覽器或內嵌環境會擋下原生對話框，導致按鈕看似無反應）。
+  const [confirmRequest, setConfirmRequest] = useState<{
+    message: string; confirmLabel: string; danger: boolean; hideCancel: boolean;
+    inputValue: string | null; action: (value: string) => void | Promise<void>;
+  } | null>(null);
+  const [confirmInput, setConfirmInput] = useState('');
+  function askConfirm(message: string, action: (value: string) => void | Promise<void>,
+    options?: { confirmLabel?: string; danger?: boolean; hideCancel?: boolean; inputValue?: string }) {
+    setConfirmInput(options?.inputValue ?? '');
+    setConfirmRequest({
+      message, action,
+      confirmLabel: options?.confirmLabel ?? '確定',
+      danger: options?.danger ?? false,
+      hideCancel: options?.hideCancel ?? false,
+      inputValue: options?.inputValue ?? null,
+    });
+  }
   const [focusMode, setFocusMode] = useState(false);
 
   const leaveFocusMode = () => setFocusMode(false);
@@ -565,7 +582,7 @@ export function App() {
         const chapters = book.chapters.map((chapter) => ({ title: chapter.title.trim() || '未命名章節', text: chapter.text.trim() })).filter((chapter) => chapter.text);
         if (!chapters.length) throw new Error('EPUB 沒有可匯入的章節正文。');
         if (!activeProject) throw new Error('請先開啟要覆蓋章節的作品，再匯入 EPUB。');
-        if (!window.confirm('將 EPUB「' + book.title + '」依章節順序匯入目前作品「' + activeProject.title + '」：已有的同順位章節會被覆蓋，缺少的章節會新增；多出的原有章節會保留。確定繼續嗎？')) return;
+        askConfirm('將 EPUB「' + book.title + '」依章節順序匯入目前作品「' + activeProject.title + '」：已有的同順位章節會被覆蓋，缺少的章節會新增；多出的原有章節會保留。確定繼續嗎？', async () => {
         const timestamp = now();
         const existingSections = (await database.sections.where('projectId').equals(activeProject.id).sortBy('sortKey')).filter((section) => !section.deletedAt && section.kind === 'chapter' && !section.parentId);
         const sectionsToAdd: StorySection[] = [];
@@ -618,6 +635,7 @@ export function App() {
         }
         await refreshProjects();
         setMessage(file.name + ' 已依章節順序匯入目前作品：覆蓋 ' + Math.min(chapters.length, existingSections.length) + ' 個章節，新增 ' + Math.max(0, chapters.length - existingSections.length) + ' 個章節。');
+        }, { confirmLabel: '匯入' });
         return;
       }
       if (extension !== 'txt') throw new Error('目前支援 TXT 與 EPUB 檔案匯入。');
@@ -629,13 +647,15 @@ export function App() {
       importedText = normalizeImportedManuscript(importedText);
       if (!importedText) throw new Error('TXT 檔案沒有可匯入的文字內容。');
       if (!activeProject || !activeSection || !latestDocument.current) throw new Error('TXT 匯入前請先開啟要寫入的作品與章節。');
-      if (!window.confirm('匯入 TXT 會取代目前章節正文，確定繼續嗎？')) return;
+      askConfirm('匯入 TXT 會取代目前章節正文，確定繼續嗎？', async () => {
       const currentDocument = latestDocument.current, timestamp = now();
+      if (!currentDocument) return;
       const updatedDocument: ManuscriptDocument = { ...currentDocument, plainText: importedText, editorState: '', wordCount: countWords(importedText), revision: currentDocument.revision + 1, updatedAt: timestamp };
       await database.documents.put(updatedDocument); replaceManuscriptText(importedText); latestDocument.current = updatedDocument; setDocument(updatedDocument);
       await database.projects.update(activeProject.id, { updatedAt: timestamp });
       setActiveProject((previous) => previous ? { ...previous, updatedAt: timestamp } : previous); setSaveState('saved');
       setMessage(file.name + ' 已匯入目前章節。');
+      }, { confirmLabel: '匯入' });
     } catch (error) { setMessage(error instanceof Error ? error.message : '檔案讀取失敗，請確認檔案格式。'); }
     finally { input.value = ''; }
   }
@@ -664,11 +684,12 @@ export function App() {
         }
         sources = parsed.projects.map((project) => JSON.stringify(project));
       }
-      if (!window.confirm('還原備份會以新作品建立完整副本，不會覆蓋現有作品。確定繼續嗎？')) return;
+      askConfirm('還原備份會以新作品建立完整副本，不會覆蓋現有作品。確定繼續嗎？', async () => {
       const imported = await importProjectBackups(sources);
       await refreshProjects();
       if (imported[0]) await openProject(imported[0]);
       setMessage('已還原 ' + imported.length + ' 部作品；原有作品未受影響。');
+      }, { confirmLabel: '還原' });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '備份還原失敗，請確認 JSON 檔案格式。');
     } finally {
@@ -737,7 +758,7 @@ export function App() {
   }
 
   async function permanentlyDeleteProject(project: Project) {
-    if (!window.confirm('確定要永久刪除「' + project.title + '」及其所有章節、正文與版本紀錄？此操作無法復原。')) return;
+    askConfirm('確定要永久刪除「' + project.title + '」及其所有章節、正文與版本紀錄？此操作無法復原。', async () => {
     await database.transaction('rw', [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots], async () => {
       const projectSections = await database.sections.where('projectId').equals(project.id).toArray();
       const sectionIds = projectSections.map((item) => item.id);
@@ -752,6 +773,7 @@ export function App() {
     });
     await refreshTrash();
     setLibraryNotice('已永久刪除作品「' + project.title + '」。');
+    }, { confirmLabel: '永久刪除', danger: true });
   }
 
   async function restoreTrashedSection(section: StorySection) {
@@ -773,7 +795,7 @@ export function App() {
   }
 
   async function permanentlyDeleteSection(section: StorySection) {
-    if (!window.confirm('確定要永久刪除章節「' + section.title + '」及其正文、版本紀錄？此操作無法復原。')) return;
+    askConfirm('確定要永久刪除章節「' + section.title + '」及其正文、版本紀錄？此操作無法復原。', async () => {
     const doc = await database.documents.where('sectionId').equals(section.id).first();
     await database.transaction('rw', [database.sections, database.documents, database.snapshots], async () => {
       if (doc) {
@@ -784,23 +806,24 @@ export function App() {
     });
     await refreshTrash();
     setLibraryNotice('已永久刪除章節「' + section.title + '」。');
+    }, { confirmLabel: '永久刪除', danger: true });
   }
 
-  async function renameProject(project: Project) {
-    const entered = window.prompt('請輸入新的作品名稱：', project.title);
-    if (entered === null) return;
-    const title = entered.trim();
-    if (!title) { setMessage('作品名稱不可空白。'); return; }
-    if (title === project.title) return;
-    const timestamp = now();
-    await database.projects.update(project.id, { title, updatedAt: timestamp });
-    if (activeProject?.id === project.id) setActiveProject((current) => current ? { ...current, title, updatedAt: timestamp } : current);
-    await refreshProjects();
-    setLibraryNotice('作品名稱已更新為「' + title + '」。');
+  function renameProject(project: Project) {
+    askConfirm('請輸入新的作品名稱：', async (entered) => {
+      const title = entered.trim();
+      if (!title) { setMessage('作品名稱不可空白。'); return; }
+      if (title === project.title) return;
+      const timestamp = now();
+      await database.projects.update(project.id, { title, updatedAt: timestamp });
+      if (activeProject?.id === project.id) setActiveProject((current) => current ? { ...current, title, updatedAt: timestamp } : current);
+      await refreshProjects();
+      setLibraryNotice('作品名稱已更新為「' + title + '」。');
+    }, { confirmLabel: '改名', inputValue: project.title });
   }
 
   async function deleteProject(project: Project) {
-    if (!window.confirm('確定將作品「' + project.title + '」移至稿子回收桶？你之後可以還原或永久刪除。')) return;
+    askConfirm('確定將作品「' + project.title + '」移至稿子回收桶？你之後可以還原或永久刪除。', async () => {
     const timestamp = now();
     await database.transaction('rw', [database.projects, database.sections, database.documents, database.storyEntities, database.storyRelations, database.snapshots], async () => {
       await database.projects.update(project.id, { deletedAt: timestamp, updatedAt: timestamp });
@@ -820,12 +843,13 @@ export function App() {
     }
     await refreshProjects();
     setLibraryNotice('已刪除作品「' + project.title + '」。');
+    }, { confirmLabel: '刪除', danger: true });
   }
 
   async function deleteSection(section: StorySection) {
     if (!activeProject) return;
     if (sections.length <= 1) { setMessage('每部作品至少保留一個章節。'); return; }
-    if (!window.confirm('確定將章節「' + section.title + '」移至稿子回收桶？你之後可以還原或永久刪除。')) return;
+    askConfirm('確定將章節「' + section.title + '」移至稿子回收桶？你之後可以還原或永久刪除。', async () => {
     if (activeSection?.id === section.id) await saveNow();
     const timestamp = now();
     const doc = await database.documents.where('sectionId').equals(section.id).first();
@@ -848,11 +872,13 @@ export function App() {
       setSaveState('saved'); setEditorGeneration((value) => value + 1);
     }
     setMessage('已刪除章節「' + section.title + '」。');
+    }, { confirmLabel: '刪除', danger: true });
   }
 
   async function createProject() {
     const title = newProjectTitle.trim();
     if (!title) return;
+    const isFirstProject = projects.length === 0;
     const timestamp = now();
     const project: Project = {
       id: id(), title, author: '', synopsis: '', language: 'zh-Hant', lengthType: newProjectType,
@@ -876,6 +902,11 @@ export function App() {
     setNewProjectTitle('');
     await refreshProjects();
     await openProject(project);
+    if (isFirstProject && !window.localStorage.getItem('cloud-manuscript:backup-reminder-shown')) {
+      try { window.localStorage.setItem('cloud-manuscript:backup-reminder-shown', '1'); } catch { /* reminder only */ }
+      askConfirm('作品只保存在這台裝置的瀏覽器裡，換裝置或清除瀏覽器資料會遺失。建議定期到「更多工具」匯出備份 JSON，替作品多留一份。',
+        () => undefined, { confirmLabel: '知道了', hideCancel: true });
+    }
   }
 
   function writeEditorLocation(projectId?: string, sectionId?: string, replace = false) {
@@ -1032,7 +1063,7 @@ export function App() {
   async function restoreSnapshot(snapshot: Snapshot) {
     const current = latestDocument.current;
     if (!current) return;
-    if (!window.confirm('要以這份快照取代目前章節內容嗎？目前內容會先保留在自動儲存中。')) return;
+    askConfirm('要以這份快照取代目前章節內容嗎？目前內容會先保留在自動儲存中。', async () => {
     const timestamp = now();
     const restored = {
       ...current,
@@ -1052,6 +1083,7 @@ export function App() {
     setSaveState('saved');
     setSnapshotOpen(false);
     setMessage('已從快照還原。');
+    }, { confirmLabel: '還原' });
   }
 
   useEffect(() => {
@@ -1138,6 +1170,7 @@ export function App() {
   const todayWritingCount = writingStats.daily[statsToday] || 0;
   const weekStart = (() => { const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate() - ((date.getDay() + 6) % 7)); return date; })();
   const weekKeys = Array.from({ length: 7 }, (_, index) => { const date = new Date(weekStart); date.setDate(date.getDate() + index); return localDateKey(date); });
+  const recentKeys = Array.from({ length: 7 }, (_, index) => { const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - (6 - index)); return localDateKey(date); });
   const weekWritingCount = weekKeys.reduce((sum, key) => sum + (writingStats.daily[key] || 0), 0);
   const monthPrefix = statsToday.slice(0, 7);
   const monthWritingCount = Object.entries(writingStats.daily).reduce((sum, [key, value]) => sum + (key.startsWith(monthPrefix) ? value : 0), 0);
@@ -1402,9 +1435,29 @@ export function App() {
     setMessage(mode === 'simplified' ? '已轉為簡體，原有段落與換行均已保留。' : '已轉為繁體，原有段落與換行均已保留。');
   }
 
+  const confirmDialog = confirmRequest && (
+    <div className="confirm-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmRequest(null); }}>
+      <section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-label="請確認">
+        <p>{confirmRequest.message}</p>
+        {confirmRequest.inputValue !== null && (
+          <input autoFocus aria-label="輸入內容" value={confirmInput}
+            onChange={(event) => setConfirmInput(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') { const action = confirmRequest.action; const value = confirmInput; setConfirmRequest(null); void action(value); } }} />
+        )}
+        <div className="confirm-actions">
+          {!confirmRequest.hideCancel && <button type="button" className="confirm-cancel" autoFocus={confirmRequest.inputValue === null} onClick={() => setConfirmRequest(null)}>取消</button>}
+          <button type="button" className={confirmRequest.danger ? 'confirm-ok danger' : 'confirm-ok'}
+            onClick={() => { const action = confirmRequest.action; const value = confirmInput; setConfirmRequest(null); void action(value); }}>
+            {confirmRequest.confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+
   if (activeProject && activeSection) {
     return (
-      <main className={`writing-app${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
+      <main className={`writing-app${readingMode ? ' reading-mode' : ''}${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
@@ -1425,10 +1478,10 @@ export function App() {
           <button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} />
           <aside className="works-menu-drawer" aria-label="作品選單">
             <div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div>
-            <div className="works-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div>
+            <div className="works-search"><span aria-hidden="true">⌕</span><input type="text" inputMode="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div>
             <div className="works-menu-current"><small>目前正在寫作</small><strong>{activeProject.title}</strong><span>{activeSection.title}</span></div>
             <div className="works-menu-list">
-              {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">沒有找到符合的作品</p> : filteredWorks.map((project) =>
+              {!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">找不到符合的作品</p> : filteredWorks.map((project) =>
                 <div className="works-menu-entry" key={project.id}><button className={project.id === activeProject.id ? 'works-menu-item active' : 'works-menu-item'} onClick={() => { setWorksMenuOpen(false); if (project.id !== activeProject.id) void openProject(project); }}>
                   <span>{project.title}</span><small>{project.id === activeProject.id ? '目前作品' : '繼續寫作 →'}</small>
                 </button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>
@@ -1451,8 +1504,8 @@ export function App() {
           </aside>
           <section className="manuscript" aria-label="正文編輯區">
             <div className="manuscript-topline"><div className="manuscript-writing-meta"><span>{readingMode ? '閱讀模式' : '正在寫作'}</span><span className="manuscript-counts">字數 {wordCount.toLocaleString()} · 字元 {characterCount.toLocaleString()}</span></div><span className={`save-indicator ${saveState}`}>{saveState === 'saving' ? '自動儲存中…' : saveState === 'error' ? '自動儲存失敗，請重試' : '已自動儲存'}</span></div>
-            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => { if (window.confirm('確定清空目前章節的全部正文？此操作無法直接復原。')) replaceManuscriptText(''); }}>清空文字</button><button onClick={() => openTool('ai')}>AI 助手</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button onClick={() => openTool('spacing')}>段落間距</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
-            <input className="chapter-title-input" aria-label="章節標題" value={activeSection.title} onChange={async (event) => {
+            <nav className="writing-tool-row" aria-label="寫作工具"><button onClick={() => setToolPanel('convert')}>簡繁體轉換</button><button onClick={() => openTool('outline')}>大綱</button><button onClick={() => openTool('vocabulary')}>詞彙</button><button onClick={() => askConfirm('確定清空目前章節的全部正文？此操作無法直接復原。', () => replaceManuscriptText(''), { confirmLabel: '清空', danger: true })}>清空文字</button><button onClick={() => openTool('ai')}>AI 助手</button><button onClick={() => openTool('goal')}>每日目標</button><button onClick={() => setToolPanel('font')}>字型</button><button onClick={() => openTool('spacing')}>段落間距</button><button className={readingMode ? 'selected' : ''} onClick={() => setReadingMode((value) => !value)}>{readingMode ? '退出閱讀' : '閱讀模式'}</button></nav>
+            <input className="chapter-title-input" aria-label="章節標題" readOnly={readingMode} value={activeSection.title} onChange={async (event) => {
               const title = event.target.value;
               setActiveSection((section) => section ? { ...section, title } : section);
               setSections((items) => items.map((section) => section.id === activeSection.id ? { ...section, title } : section));
@@ -1518,6 +1571,7 @@ export function App() {
             {toolPanel === 'outline' && <div className="tool-content"><label>本作品大綱／故事概要</label><textarea rows={9} value={outlineText} onChange={(event) => setOutlineText(event.target.value)} placeholder="記錄故事主線、核心衝突與結局方向…" /><button onClick={() => { saveToolPreference('outline', outlineText); setToolPanel(null); setMessage('大綱已儲存。'); }}>儲存大綱</button></div>}
             {toolPanel === 'vocabulary' && <div className="tool-content"><p>記錄作品專有名詞、人名、地名與自訂用語。</p><div className="tool-inline"><input value={vocabularyDraft} onChange={(event) => setVocabularyDraft(event.target.value)} placeholder="輸入詞彙" /><button onClick={() => { const next = [...vocabulary, vocabularyDraft.trim()].filter(Boolean); setVocabulary(next); saveToolPreference('vocabulary', next); setVocabularyDraft(''); }}>新增</button></div><ul className="vocabulary-list">{vocabulary.map((word, index) => <li key={index}><span>{word}</span><button onClick={() => { const next = vocabulary.filter((_, i) => i !== index); setVocabulary(next); saveToolPreference('vocabulary', next); }}>移除</button></li>)}</ul></div>}
             {toolPanel === 'ai' && <div className="tool-content ai-assistant-content">
+              <p className="ai-privacy-warning" role="note">⚠ 提醒：按下「送出給 AI」後，輸入內容（包含自動帶入的目前章節文字）會離開這台裝置，送往外部 AI 服務（預設為 Vexa，或你自訂的 API 網址）處理，不再只保存在本機。請勿送出不想外傳的內容。</p>
               <p>預設使用 Vexa 免費 AI 服務，不需要 API Key。服務可能有流量限制，免費額度與可用性依服務狀態而異；也可自行更換相容服務。</p>
               <label>API 網址</label><input value={aiEndpoint} onChange={(event) => setAiEndpoint(event.target.value)} placeholder="https://vexa-ai.pages.dev/chat" />
               <label>API Key（選填）</label><input type="password" autoComplete="off" value={aiApiKey} onChange={(event) => setAiApiKey(event.target.value)} placeholder="預設免 Key；使用其他服務時才需要填寫" />
@@ -1538,7 +1592,7 @@ export function App() {
               <small>提醒只會在網站保持開啟時顯示；瀏覽器關閉或裝置休眠時不會在背景推播。每日統計依裝置當地時間於 00:00 自動切換新的一天。</small>
               <button onClick={() => { const next = {...writingStats, goal:dailyGoal, goalConfigured:true}; setWritingStats(next); try { window.localStorage.setItem(`cloud-manuscript:${activeProject?.id ?? 'global'}:writing-stats`, JSON.stringify(next)); } catch { setMessage('無法儲存每日目標設定。'); return; } saveToolPreference('goal', dailyGoal); setToolPanel(null); setMessage('每日目標與提醒設定已儲存。'); }}>儲存目標與提醒</button>
               <div className="stats-summary"><h4>寫作統計</h4><div className="stats-grid"><div><span>本週新增</span><strong>{weekWritingCount.toLocaleString()}</strong></div><div><span>本月新增</span><strong>{monthWritingCount.toLocaleString()}</strong></div><div><span>連續寫作</span><strong>{writingStreak} 天</strong></div></div></div>
-              <div className="stats-summary"><h4>近七日紀錄</h4><div className="stats-bars">{weekKeys.map((key) => <div className="stats-bar-item" key={key}><span>{key.slice(5)}</span><i><b style={{height:`${Math.min(100, (writingStats.daily[key] || 0) / Math.max(1, ...weekKeys.map((day) => writingStats.daily[day] || 0)) * 100)}%`}} /></i><strong>{(writingStats.daily[key] || 0).toLocaleString()}</strong></div>)}</div></div>
+              <div className="stats-summary"><h4>近七日紀錄</h4><div className="stats-bars">{recentKeys.map((key) => <div className="stats-bar-item" key={key}><span>{key.slice(5)}</span><i><b style={{height:`${Math.min(100, (writingStats.daily[key] || 0) / Math.max(1, ...recentKeys.map((day) => writingStats.daily[day] || 0)) * 100)}%`}} /></i><strong>{(writingStats.daily[key] || 0).toLocaleString()}</strong></div>)}</div></div>
             </div>}
             {toolPanel === 'spacing' && <div className="tool-content spacing-settings">
               <p>調整目前作品的正文行距與段落間距，只改變畫面排版，不會插入或刪除正文空行。</p>
@@ -1555,16 +1609,21 @@ export function App() {
           <section className="snapshot-panel" role="dialog" aria-modal="true" aria-labelledby="snapshot-heading">
             <header className="snapshot-panel-header">
               <div><strong id="snapshot-heading">版本紀錄</strong><small>目前章節的手動快照</small></div>
-              <button className="quiet-button" onClick={() => setSnapshotOpen(false)}>關閉</button>
+              <div className="snapshot-header-actions">
+                <button type="button" className="snapshot-create" onClick={() => void makeSnapshot()}>建立快照</button>
+                <button className="quiet-button" onClick={() => setSnapshotOpen(false)}>關閉</button>
+              </div>
             </header>
-            {snapshotHistory.length === 0 ? <p className="snapshot-empty">還沒有手動快照。按「建立快照」保存目前版本。</p> :
+            {snapshotHistory.length === 0 ? <div className="snapshot-empty"><p>還沒有手動快照。建立一份，保存目前版本，之後可以隨時還原。</p><button type="button" className="snapshot-create" onClick={() => void makeSnapshot()}>建立快照</button></div> :
               <ul className="snapshot-list">{snapshotHistory.map((snapshot) => <li key={snapshot.id}>
-                <div><strong>{snapshot.label}</strong><small>版本 {snapshot.revision} · {countWords(snapshot.plainText).toLocaleString()} 詞</small></div>
+                <div><strong>{snapshot.label}</strong><small>版本 {snapshot.revision} · {countWords(snapshot.plainText).toLocaleString()} 字</small></div>
                 <button onClick={() => void restoreSnapshot(snapshot)}>還原</button>
               </li>)}</ul>}
           </section>
         </div>}
+        {readingMode && <button type="button" className="reading-exit" onClick={() => setReadingMode(false)}>退出閱讀</button>}
         <BackToTopButton />
+        {confirmDialog}
       </main>
     );
   }
@@ -1572,7 +1631,7 @@ export function App() {
   return (
     <main className="app-shell">
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></header>
-      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">沒有找到符合的作品</p> : filteredWorks.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
+      {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-search"><span aria-hidden="true">⌕</span><input type="text" inputMode="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">找不到符合的作品</p> : filteredWorks.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       <section className="desk desk-redesigned" aria-labelledby="desk-title">
         <div className="desk-hero">
@@ -1581,6 +1640,22 @@ export function App() {
           <h1 id="desk-title">回到你的故事。</h1>
           <p className="intro-copy">每個故事都有自己的節奏。選擇一部作品，繼續寫下去；<br className="desktop-break" />或從一個新想法開始。</p>
         </div>
+        {ready && projects.length > 0 && (
+          <section className="creation-card recent-works" aria-labelledby="recent-heading">
+            <div className="creation-heading"><span className="creation-heading-icon" aria-hidden="true">▤</span><div><h2 id="recent-heading">最近作品</h2><p>點一部作品，直接繼續寫下去</p></div></div>
+            <ul className="recent-works-list">
+              {projects.slice(0, 5).map((project) => (
+                <li key={project.id}>
+                  <button type="button" className="recent-work-item" onClick={() => void openProject(project)}>
+                    <span className="recent-work-title">{project.title}</span>
+                    <small>{project.lengthType === 'long' ? '長篇' : project.lengthType === 'medium' ? '中篇' : '短篇'} · {new Date(project.updatedAt).toLocaleDateString('zh-TW')} 更新</small>
+                    <span className="recent-work-go">繼續寫作 →</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="creation-card type-card" aria-labelledby="type-heading">
           <div className="creation-heading"><span className="creation-heading-icon" aria-hidden="true">▱</span><div><h2 id="type-heading">選擇作品類型</h2><p>依照你的創作需求，開始新的篇章</p></div></div>
           <div className="type-options" role="group" aria-label="作品類型">
@@ -1607,6 +1682,7 @@ export function App() {
         <p className="desk-signoff"><span>✦</span> 寫下第一個字，讓故事開始流動 <span>✦</span></p>
       </section>
       <footer className="app-footer">作品預設保存在這台裝置。你的故事，由你掌握。</footer>
+      {confirmDialog}
     </main>
   );
 }
