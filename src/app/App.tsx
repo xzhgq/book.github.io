@@ -264,19 +264,20 @@ function FeedbackPanel() {
     }
   }
 
-  async function loadItems() {
+  async function loadItems(passwordOverride?: string) {
+    const password = passwordOverride ?? adminPassword;
     setAdminError('');
     try {
-      const response = await fetch('/api/feedback', { headers: { 'x-admin-password': adminPassword } });
+      const response = await fetch('/api/feedback', { headers: { 'x-admin-password': password } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || '讀取失敗。');
       try {
         window.localStorage.setItem('cloud-manuscript-owner', '1');
-        window.localStorage.setItem('cloud-manuscript-admin-password', adminPassword);
+        window.localStorage.setItem('cloud-manuscript-admin-password', password);
       } catch { /* 忽略 */ }
       setItems(data.items || []);
       setSelected([]); setConfirmDelete(false);
-      const statsResponse = await fetch('/api/stats', { headers: { 'x-admin-password': adminPassword } });
+      const statsResponse = await fetch('/api/stats', { headers: { 'x-admin-password': password } });
       if (statsResponse.ok) setStats(await statsResponse.json().catch(() => null));
     } catch (error) {
       setAdminError(error instanceof Error ? error.message : '讀取失敗。');
@@ -321,7 +322,13 @@ function FeedbackPanel() {
         {status === 'sending' ? '送出中…' : '送出反饋'}
       </button>
       <p><small>請勿在反饋中填寫密碼或私人作品內容。也可以到 IRC 聊天室即時交流：<a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">Libera Chat ##zhtwq</a></small></p>
-      <button type="button" className="feedback-admin-toggle" onClick={() => setShowAdmin(true)}>站長查看</button>
+      <button type="button" className="feedback-admin-toggle" onClick={() => {
+        setShowAdmin(true);
+        try {
+          const saved = window.localStorage.getItem('cloud-manuscript-admin-password');
+          if (saved && !items && !stats) { setAdminPassword(saved); void loadItems(saved); }
+        } catch { /* 忽略 */ }
+      }}>站長查看</button>
       {showAdmin && (
         <div className="feedback-admin-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdmin(false); }}>
           <section className="feedback-admin-dialog" role="dialog" aria-modal="true" aria-label="站長查看留言">
