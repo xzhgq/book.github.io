@@ -425,6 +425,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
           <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
           <button type="button" className={activeTab === 'feedback' ? 'active' : ''} aria-current={activeTab === 'feedback' ? 'page' : undefined} onClick={() => setActiveTab('feedback')}>聯絡我們</button>
+          <a className="about-feedback-link" href="https://github.com/xzhgq/book.github.io" target="_blank" rel="noreferrer">我們開源碼</a>
         </nav>
         {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
