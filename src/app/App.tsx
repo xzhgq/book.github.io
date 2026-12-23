@@ -237,6 +237,7 @@ function FeedbackPanel() {
   const [selected, setSelected] = useState<number[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [adminTab, setAdminTab] = useState<'stats' | 'messages'>('stats');
+  const [confirmResetStats, setConfirmResetStats] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function submit() {
@@ -343,6 +344,11 @@ function FeedbackPanel() {
                     </tbody>
                   </table>
                   <small>只記人數，不記是誰、不記作品內容；訪客以當日雜湊去重，無法跨日追蹤。</small>
+                  <button type="button" className="feedback-batch-delete" onClick={() => {
+                    if (!confirmResetStats) { setConfirmResetStats(true); return; }
+                    void fetch('/api/stats', { method: 'DELETE', headers: { 'x-admin-password': adminPassword } })
+                      .then(() => { setConfirmResetStats(false); return loadItems(); });
+                  }}>{confirmResetStats ? '確認清空全部統計？' : '清空歸零'}</button>
                 </div>
               )}
               {adminTab === 'messages' && items && (items.length === 0 ? <p>目前沒有留言。</p> : (

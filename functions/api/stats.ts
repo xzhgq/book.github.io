@@ -122,5 +122,12 @@ export async function onRequest(context: { request: Request; env: StatsEnv }) {
     return json(result);
   }
 
+  if (request.method === 'DELETE') {
+    if (!isAdmin(request, env)) return json({ error: '密碼錯誤。' }, 401);
+    await env.DB.prepare('DELETE FROM daily_stats').run();
+    await env.DB.prepare('DELETE FROM daily_visitors').run();
+    return json({ ok: true });
+  }
+
   return json({ error: '不支援的方法。' }, 405);
 }
