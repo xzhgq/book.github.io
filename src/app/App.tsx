@@ -304,6 +304,28 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
 
         </div> : <div className="about-body">
           <section className="about-section about-update">
+            <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.9</span></div>
+            <p className="about-update-date">2026 年 12 月 23 日｜v2.1.9</p>
+            <ul>
+              <li><strong>中文字數修正：</strong>字數改為中日韓文字逐字計算，英文與數字以詞計算，標點與空白不計，寫中文時字數不再只顯示 1。</li>
+              <li><strong>確認對話框修復：</strong>清空文字、刪除作品與章節、永久刪除、匯入、還原備份、快照還原與改名，全部改用站內對話框，不再依賴可能被瀏覽器擋下的原生確認框；危險操作預設停在「取消」，降低誤觸。</li>
+              <li><strong>工具列：</strong>維持單排左右滑動，右緣加上漸層提示，暗示後面還有更多工具，不佔寫作空間。</li>
+              <li><strong>AI 助手隱私提醒：</strong>使用 AI 助手前明確提醒，送出後文字會離開這台裝置、送往外部 AI 服務；關於頁隱私說明同步補充。</li>
+              <li><strong>每日目標修正：</strong>近七日統計改為過去七日（含今天），不再出現未來日期；每日提醒勾選框版面修正，不再跑版。</li>
+              <li><strong>首頁最近作品：</strong>首頁直接顯示最近 5 部作品與更新日期，點一下就能繼續寫，不必先打開作品選單。</li>
+              <li><strong>作品搜尋整理：</strong>搜尋框只保留一個清除按鈕；找不到作品時顯示「找不到符合的作品」。</li>
+              <li><strong>刪除按鈕整理：</strong>作品清單的刪除按鈕改為與改名相同大小的紅色外框按鈕，作品名稱斷行更自然，減少誤觸。</li>
+              <li><strong>文字對比改善：</strong>輸入提示字與停用中按鈕加深，日間與夜間模式都更容易閱讀。</li>
+              <li><strong>關於頁整理：</strong>移除重複列出的匯出 EPUB 說明，「如何開始」改為與首頁實際建立流程一致。</li>
+              <li><strong>閱讀模式沉浸化：</strong>開啟閱讀模式時隱藏頂欄、章節列與工具列，右下角保留明顯的「退出閱讀」按鈕。</li>
+              <li><strong>首次備份提醒：</strong>第一次建立作品時提醒一次，作品只保存在這台裝置，換裝置或清除瀏覽器資料前請先備份 JSON，之後不再重複跳出。</li>
+              <li><strong>版本快照入口：</strong>版本紀錄標題列與空狀態都加上明顯的「建立快照」按鈕。</li>
+              <li><strong>分享說明調整：</strong>移除關於頁容易誤解的分享字句，維持免註冊、本機保存的定位，不新增分享功能。</li>
+              <li><strong>專案連結修正：</strong>關於頁與 README 的專案連結改為正確的專案位置。</li>
+              <li><strong>聯絡方式白話化：</strong>聯絡說明改為 IRC 聊天室介紹，取暱稱即可進入留言、不用註冊，連結不變。</li>
+            </ul>
+          </section>
+          <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.8</span></div>
             <p className="about-update-date">2026 年 12 月 10 日｜v2.1.8</p>
             <ul>
