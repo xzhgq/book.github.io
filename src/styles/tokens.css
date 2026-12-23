@@ -920,7 +920,7 @@ button:disabled{opacity:.62}
 .feedback-submit:disabled{opacity:.55;cursor:not-allowed}
 .feedback-success{color:var(--accent-strong);font-weight:700}
 .feedback-error{color:#b34a3d;font-weight:650}
-.feedback-admin-toggle{margin-top:18px;padding:6px 10px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.feedback-admin-toggle{display:inline-flex;align-items:center;gap:4px;margin-top:18px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;transition:color .15s,border-color .15s}.feedback-admin-toggle:hover{color:var(--text);border-color:var(--muted)}
 .feedback-admin{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .feedback-list{display:grid;gap:12px;margin:14px 0 0;padding:0;list-style:none}
 .feedback-list li{padding:12px;border:1px solid var(--line);border-radius:12px}

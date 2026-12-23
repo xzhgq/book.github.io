@@ -46,6 +46,60 @@ async function ensureTables(db: any) {
       PRIMARY KEY (date, visitor_hash)
     )`,
   ).run();
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS daily_dimensions (
+      date TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      value TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (date, kind, value)
+    )`,
+  ).run();
+}
+
+// 維度統計（站長 2026-12-23 定案）：只記國家/瀏覽器/裝置/系統/語言/來源的每日總數，
+// 不記 IP、不記是誰；每裝置每天 visit 只報一次，所以維度數約等於訪客數。
+export function parseBrowser(ua: string) {
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/OPR\/|Opera/.test(ua)) return 'Opera';
+  if (/Firefox\//.test(ua)) return 'Firefox';
+  if (/CriOS\//.test(ua)) return 'Chrome';
+  if (/Chrome\//.test(ua)) return 'Chrome';
+  if (/Safari\//.test(ua)) return 'Safari';
+  return '其他';
+}
+export function parseDevice(ua: string) {
+  if (/iPad|Tablet/.test(ua)) return '平板';
+  if (/Mobi|Android|iPhone/.test(ua)) return '手機';
+  return '電腦';
+}
+export function parseOs(ua: string) {
+  if (/Android/.test(ua)) return 'Android';
+  if (/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+  if (/Windows/.test(ua)) return 'Windows';
+  if (/Mac OS/.test(ua)) return 'Mac';
+  if (/Linux/.test(ua)) return 'Linux';
+  return '其他';
+}
+export function parseReferrer(host: string) {
+  const h = (host || '').toLowerCase();
+  if (!h) return '直接輸入';
+  if (h.includes('gamer.com.tw')) return '巴哈姆特';
+  if (h.includes('facebook.com') || h.includes('fb.com')) return 'Facebook';
+  if (h.includes('threads.net') || h.includes('threads.com')) return 'Threads';
+  if (h.includes('github.com')) return 'GitHub';
+  if (h.includes('google.')) return 'Google';
+  if (h.includes('drrr.com')) return 'drrr';
+  if (h.includes('errorh.pages.dev')) return '站內';
+  return h.slice(0, 40);
+}
+function parseLanguage(header: string) {
+  const first = (header || '').split(',')[0].trim().toLowerCase();
+  if (first.startsWith('zh-tw') || first.startsWith('zh-hant') || first.startsWith('zh-hk')) return '繁體中文';
+  if (first.startsWith('zh')) return '簡體中文';
+  if (first.startsWith('en')) return '英文';
+  if (first.startsWith('ja')) return '日文';
+  return first ? '其他' : '未知';
 }
 
 async function hashVisitor(date: string, ip: string, userAgent: string, salt: string) {
@@ -88,12 +142,29 @@ export async function onRequest(context: { request: Request; env: StatsEnv }) {
       await env.DB.prepare(
         'INSERT OR IGNORE INTO daily_visitors (date, visitor_hash) VALUES (?, ?)',
       ).bind(today, visitorHash).run();
+      const country = (request as any).cf?.country || request.headers.get('cf-ipcountry') || '未知';
+      const dimensions: Array<[string, string]> = [
+        ['country', String(country).slice(0, 8)],
+        ['browser', parseBrowser(userAgent)],
+        ['device', parseDevice(userAgent)],
+        ['os', parseOs(userAgent)],
+        ['language', parseLanguage(request.headers.get('accept-language') || '')],
+        ['referrer', parseReferrer(typeof body?.referrer === 'string' ? body.referrer : '')],
+      ];
+      for (const [kind, value] of dimensions) {
+        await env.DB.prepare(
+          `INSERT INTO daily_dimensions (date, kind, value, count) VALUES (?, ?, ?, 1)
+           ON CONFLICT(date, kind, value) DO UPDATE SET count = count + 1`,
+        ).bind(today, kind, value).run();
+      }
     }
     // 順手清理舊資料，不需另外設定時器
     await env.DB.prepare('DELETE FROM daily_stats WHERE date < ?')
       .bind(daysAgo(today, STATS_RETENTION_DAYS)).run();
     await env.DB.prepare('DELETE FROM daily_visitors WHERE date < ?')
       .bind(daysAgo(today, VISITOR_RETENTION_DAYS)).run();
+    await env.DB.prepare('DELETE FROM daily_dimensions WHERE date < ?')
+      .bind(daysAgo(today, STATS_RETENTION_DAYS)).run();
     return json({ ok: true });
   }
 
@@ -119,6 +190,16 @@ export async function onRequest(context: { request: Request; env: StatsEnv }) {
         writes: sums?.writes ?? 0,
       };
     }
+    for (const [key, from] of [['dimensionsToday', today], ['dimensions30', daysAgo(today, 29)]] as const) {
+      const rows = await env.DB.prepare(
+        'SELECT kind, value, SUM(count) AS n FROM daily_dimensions WHERE date >= ? AND date <= ? GROUP BY kind, value ORDER BY n DESC',
+      ).bind(from, today).all();
+      const grouped: Record<string, Array<{ value: string; count: number }>> = {};
+      for (const row of rows?.results || []) {
+        (grouped[row.kind] ||= []).push({ value: row.value, count: row.n });
+      }
+      result[key] = grouped;
+    }
     return json(result);
   }
 
@@ -126,6 +207,7 @@ export async function onRequest(context: { request: Request; env: StatsEnv }) {
     if (!isAdmin(request, env)) return json({ error: '密碼錯誤。' }, 401);
     await env.DB.prepare('DELETE FROM daily_stats').run();
     await env.DB.prepare('DELETE FROM daily_visitors').run();
+    await env.DB.prepare('DELETE FROM daily_dimensions').run();
     return json({ ok: true });
   }
 

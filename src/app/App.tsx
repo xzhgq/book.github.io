@@ -212,15 +212,13 @@ function reportStat(event: 'visit' | 'open' | 'write') {
     void fetch('/api/stats', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ event }),
+      body: JSON.stringify({ event, referrer: event === 'visit' ? (() => { try { return new URL(document.referrer).hostname; } catch { return ''; } })() : '' }),
       keepalive: true,
     }).catch(() => undefined);
   } catch {
     // 統計失敗不影響寫作
   }
 }
-
-interface FeedbackItem { id: number; category: string; nickname: string; contact: string; message: string; created_at: string }
 
 function FeedbackPanel() {
   return (
@@ -229,7 +227,7 @@ function FeedbackPanel() {
       <p>遇到問題、有功能建議，或想聊聊寫作，歡迎到 GitHub Issues 留言。留言是公開的，站長會在那裡回覆；需要 GitHub 帳號，沒有帳號可以免費註冊。</p>
       <p><a className="feedback-submit" href="https://github.com/xzhgq/book.github.io/issues" target="_blank" rel="noreferrer">前往 GitHub Issues 留言</a></p>
       <p><small>請勿在留言中填寫密碼或私人作品內容。也可以到 IRC 聊天室即時交流：<a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">Libera Chat ##zhtwq</a></small></p>
-      <button type="button" className="feedback-admin-toggle" onClick={() => { window.location.hash = 'admin'; }}>站長查看</button>
+      <button type="button" className="feedback-admin-toggle" onClick={() => { window.location.hash = 'admin'; }}>🔒 站長查看</button>
     </section>
   );
 }
@@ -496,31 +494,22 @@ function BackToTopButton() {
   );
 }
 
-// 站長專屬頁面（#admin）：唯一有密碼的地方，統計與留言分類整合（站長 2026-12-23 定案）。
+// 站長專屬頁面（#admin）：唯一有密碼的地方，只看流量統計（站長 2026-12-23 定案，留言改 GitHub Issues）。
 // 登入記住裝置，重新整理不用重輸；站長裝置不列入流量計算。
 function AdminPage() {
   const [password, setPassword] = useState('');
   const [loggedIn, setLoggedIn] = useState(false);
-  const [tab, setTab] = useState<'stats' | 'messages'>('stats');
   const [stats, setStats] = useState<any>(null);
-  const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const [errorText, setErrorText] = useState('');
-  const [selected, setSelected] = useState<number[]>([]);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   async function loadAll(pw: string) {
     setErrorText('');
     try {
-      const [feedbackRes, statsRes] = await Promise.all([
-        fetch('/api/feedback', { headers: { 'x-admin-password': pw } }),
-        fetch('/api/stats', { headers: { 'x-admin-password': pw } }),
-      ]);
-      if (!feedbackRes.ok) throw new Error('密碼錯誤。');
-      const feedbackData = await feedbackRes.json().catch(() => ({}));
-      setItems(feedbackData.items || []);
-      if (statsRes.ok) setStats(await statsRes.json().catch(() => null));
-      setSelected([]); setConfirmDelete(false); setConfirmReset(false);
+      const statsRes = await fetch('/api/stats', { headers: { 'x-admin-password': pw } });
+      if (!statsRes.ok) throw new Error('密碼錯誤。');
+      setStats(await statsRes.json().catch(() => null));
+      setConfirmReset(false);
       setLoggedIn(true);
       try {
         window.localStorage.setItem('cloud-manuscript-owner', '1');
@@ -540,18 +529,16 @@ function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function removeItems(ids: number[]) {
-    if (!ids.length) return;
-    await fetch('/api/feedback?ids=' + ids.join(','), { method: 'DELETE', headers: { 'x-admin-password': password } });
-    setItems((current) => (current ? current.filter((item) => !ids.includes(item.id)) : current));
-    setSelected((current) => current.filter((id) => !ids.includes(id)));
-    setConfirmDelete(false);
-  }
-
   function logout() {
     try { window.localStorage.removeItem('cloud-manuscript-admin-password'); } catch { /* 忽略 */ }
-    setPassword(''); setLoggedIn(false); setItems(null); setStats(null);
+    setPassword(''); setLoggedIn(false); setStats(null);
   }
+
+  const dimensionLabels: Array<[string, string]> = [
+    ['country', '🌍 國家'], ['referrer', '🔗 來源'], ['browser', '🧭 瀏覽器'],
+    ['device', '📱 裝置'], ['os', '💻 系統'], ['language', '🗣️ 語言'],
+  ];
+  const countryNames: Record<string, string> = { TW: '台灣', HK: '香港', CN: '中國', JP: '日本', US: '美國', SG: '新加坡', MY: '馬來西亞', MO: '澳門' };
 
   return (
     <main className="app-shell admin-page">
@@ -573,63 +560,42 @@ function AdminPage() {
             <button type="button" className="feedback-submit" disabled={!password} onClick={() => void loadAll(password)}>登入</button>
             <p><small>登入後這台裝置會記住，重新整理不用重輸；站長裝置不列入流量計算。</small></p>
           </>
-        ) : (
-          <>
-            <div className="feedback-admin-tabs" role="tablist" aria-label="站長查看分類">
-              <button type="button" role="tab" aria-selected={tab === 'stats'} className={tab === 'stats' ? 'active' : ''} onClick={() => setTab('stats')}>📊 流量統計</button>
-              <button type="button" role="tab" aria-selected={tab === 'messages'} className={tab === 'messages' ? 'active' : ''} onClick={() => setTab('messages')}>💬 留言{items ? `（${items.length}）` : ''}</button>
-            </div>
-            {tab === 'stats' && stats && (
-              <div className="feedback-stats">
-                <h4>流量統計（匿名計數）</h4>
-                <table>
-                  <thead><tr><th></th><th>訪客</th><th>打開網站</th><th>打開作品</th><th>有打字</th></tr></thead>
-                  <tbody>
-                    <tr><th>今日</th><td>{stats.today.visitors}</td><td>{stats.today.visits}</td><td>{stats.today.opens}</td><td>{stats.today.writes}</td></tr>
-                    <tr><th>近 7 天</th><td>{stats.last7.visitors}</td><td>{stats.last7.visits}</td><td>{stats.last7.opens}</td><td>{stats.last7.writes}</td></tr>
-                    <tr><th>近 30 天</th><td>{stats.last30.visitors}</td><td>{stats.last30.visits}</td><td>{stats.last30.opens}</td><td>{stats.last30.writes}</td></tr>
-                  </tbody>
-                </table>
-                <small>只記人數，不記是誰、不記作品內容；訪客以當日雜湊去重，無法跨日追蹤。</small>
-                <button type="button" className="feedback-batch-delete" onClick={() => {
-                  if (!confirmReset) { setConfirmReset(true); return; }
-                  void fetch('/api/stats', { method: 'DELETE', headers: { 'x-admin-password': password } })
-                    .then(() => { setConfirmReset(false); return loadAll(password); });
-                }}>{confirmReset ? '確認清空全部統計？' : '清空歸零'}</button>
-              </div>
-            )}
-            {tab === 'messages' && items && (items.length === 0 ? <p>目前沒有留言。</p> : (
-              <>
-                <div className="feedback-batch-bar">
-                  <label className="feedback-check-all">
-                    <input type="checkbox" checked={selected.length === items.length}
-                      onChange={(event) => { setConfirmDelete(false); setSelected(event.target.checked ? items.map((item) => item.id) : []); }} />
-                    全選
-                  </label>
-                  <span>已勾選 {selected.length} 則</span>
-                  <button type="button" className="feedback-batch-delete" disabled={!selected.length}
-                    onClick={() => { if (confirmDelete) void removeItems(selected); else setConfirmDelete(true); }}>
-                    {confirmDelete ? `確認刪除 ${selected.length} 則？` : '刪除已勾選'}
-                  </button>
-                </div>
-                <ul className="feedback-list">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <div className="feedback-item-head">
-                        <input type="checkbox" aria-label="勾選這則留言" checked={selected.includes(item.id)}
-                          onChange={() => { setConfirmDelete(false); setSelected((current) => (current.includes(item.id) ? current.filter((v) => v !== item.id) : [...current, item.id])); }} />
-                        <strong>{item.category}</strong>
-                        <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
-                        <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
-                        <button type="button" onClick={() => void removeItems([item.id])}>刪除</button>
-                      </div>
-                      <p>{item.message}</p>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ))}
-          </>
+        ) : stats && (
+          <div className="feedback-stats">
+            <h4>📊 流量統計（匿名計數）</h4>
+            <table>
+              <thead><tr><th></th><th>訪客</th><th>打開網站</th><th>打開作品</th><th>有打字</th></tr></thead>
+              <tbody>
+                <tr><th>今日</th><td>{stats.today.visitors}</td><td>{stats.today.visits}</td><td>{stats.today.opens}</td><td>{stats.today.writes}</td></tr>
+                <tr><th>近 7 天</th><td>{stats.last7.visitors}</td><td>{stats.last7.visits}</td><td>{stats.last7.opens}</td><td>{stats.last7.writes}</td></tr>
+                <tr><th>近 30 天</th><td>{stats.last30.visitors}</td><td>{stats.last30.visits}</td><td>{stats.last30.opens}</td><td>{stats.last30.writes}</td></tr>
+              </tbody>
+            </table>
+            <h4>訪客組成（近 30 天）</h4>
+            {dimensionLabels.map(([kind, label]) => {
+              const rows = stats.dimensions30?.[kind] || [];
+              return (
+                <p key={kind}><strong>{label}：</strong>{rows.length
+                  ? rows.map((row: any) => `${kind === 'country' ? (countryNames[row.value] || row.value) : row.value} ${row.count}`).join('、')
+                  : '尚無資料'}</p>
+              );
+            })}
+            <h4>訪客組成（今日）</h4>
+            {dimensionLabels.map(([kind, label]) => {
+              const rows = stats.dimensionsToday?.[kind] || [];
+              return (
+                <p key={kind}><strong>{label}：</strong>{rows.length
+                  ? rows.map((row: any) => `${kind === 'country' ? (countryNames[row.value] || row.value) : row.value} ${row.count}`).join('、')
+                  : '尚無資料'}</p>
+              );
+            })}
+            <small>只記總數，不記是誰、不記 IP、不記作品內容；訪客以當日雜湊去重，無法跨日追蹤。國家與來源為近似值。</small>
+            <button type="button" className="feedback-batch-delete" onClick={() => {
+              if (!confirmReset) { setConfirmReset(true); return; }
+              void fetch('/api/stats', { method: 'DELETE', headers: { 'x-admin-password': password } })
+                .then(() => { setConfirmReset(false); return loadAll(password); });
+            }}>{confirmReset ? '確認清空全部統計？' : '清空歸零'}</button>
+          </div>
         )}
       </section>
     </main>
