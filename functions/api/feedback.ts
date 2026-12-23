@@ -102,10 +102,14 @@ export async function onRequest(context: { request: Request; env: FeedbackEnv })
 
   if (request.method === 'DELETE') {
     if (!isAdmin(request, env)) return json({ error: '密碼錯誤。' }, 401);
-    const id = Number(new URL(request.url).searchParams.get('id'));
-    if (!Number.isInteger(id) || id <= 0) return json({ error: '編號錯誤。' }, 400);
-    await env.DB.prepare('DELETE FROM feedback WHERE id = ?').bind(id).run();
-    return json({ ok: true });
+    const params = new URL(request.url).searchParams;
+    // 支援單筆 ?id= 與勾選批次 ?ids=1,2,3
+    const raw = params.get('ids') || params.get('id') || '';
+    const ids = raw.split(',').map((value) => Number(value.trim())).filter((value) => Number.isInteger(value) && value > 0);
+    if (!ids.length || ids.length > 200) return json({ error: '編號錯誤。' }, 400);
+    const placeholders = ids.map(() => '?').join(',');
+    await env.DB.prepare(`DELETE FROM feedback WHERE id IN (${placeholders})`).bind(...ids).run();
+    return json({ ok: true, deleted: ids.length });
   }
 
   return json({ error: '不支援的方法。' }, 405);

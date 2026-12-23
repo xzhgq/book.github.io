@@ -213,6 +213,8 @@ function FeedbackPanel() {
   const [adminPassword, setAdminPassword] = useState('');
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const [adminError, setAdminError] = useState('');
+  const [selected, setSelected] = useState<number[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function submit() {
     if (status === 'sending') return;
@@ -239,14 +241,23 @@ function FeedbackPanel() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || '讀取失敗。');
       setItems(data.items || []);
+      setSelected([]); setConfirmDelete(false);
     } catch (error) {
       setAdminError(error instanceof Error ? error.message : '讀取失敗。');
     }
   }
 
-  async function removeItem(id: number) {
-    await fetch('/api/feedback?id=' + id, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
-    setItems((current) => (current ? current.filter((item) => item.id !== id) : current));
+  async function removeItems(ids: number[]) {
+    if (!ids.length) return;
+    await fetch('/api/feedback?ids=' + ids.join(','), { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
+    setItems((current) => (current ? current.filter((item) => !ids.includes(item.id)) : current));
+    setSelected((current) => current.filter((id) => !ids.includes(id)));
+    setConfirmDelete(false);
+  }
+
+  function toggleSelected(id: number) {
+    setConfirmDelete(false);
+    setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
   }
 
   return (
@@ -289,19 +300,32 @@ function FeedbackPanel() {
               <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>查看留言</button>
               {adminError && <p className="feedback-error">{adminError}</p>}
               {items && (items.length === 0 ? <p>目前沒有留言。</p> : (
-                <ul className="feedback-list">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <div className="feedback-item-head">
-                        <strong>{item.category}</strong>
-                        <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
-                        <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
-                        <button type="button" onClick={() => void removeItem(item.id)}>刪除</button>
-                      </div>
-                      <p>{item.message}</p>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <div className="feedback-batch-bar">
+                    <label className="feedback-check-all">
+                      <input type="checkbox" checked={selected.length === items.length} onChange={(event) => { setConfirmDelete(false); setSelected(event.target.checked ? items.map((item) => item.id) : []); }} />
+                      全選
+                    </label>
+                    <span>已勾選 {selected.length} 則</span>
+                    <button type="button" className="feedback-batch-delete" disabled={!selected.length} onClick={() => { if (confirmDelete) void removeItems(selected); else setConfirmDelete(true); }}>
+                      {confirmDelete ? `確認刪除 ${selected.length} 則？` : '刪除已勾選'}
+                    </button>
+                  </div>
+                  <ul className="feedback-list">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <div className="feedback-item-head">
+                          <input type="checkbox" aria-label="勾選這則留言" checked={selected.includes(item.id)} onChange={() => toggleSelected(item.id)} />
+                          <strong>{item.category}</strong>
+                          <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
+                          <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
+                          <button type="button" onClick={() => void removeItems([item.id])}>刪除</button>
+                        </div>
+                        <p>{item.message}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ))}
             </div>
           </section>

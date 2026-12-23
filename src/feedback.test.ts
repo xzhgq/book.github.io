@@ -17,8 +17,9 @@ function mockDb() {
                   if (rows[i].created_at < args[0]) rows.splice(i, 1);
                 }
               } else if (sql.startsWith('DELETE')) {
-                const index = rows.findIndex((row) => row.id === args[0]);
-                if (index >= 0) rows.splice(index, 1);
+                for (let i = rows.length - 1; i >= 0; i--) {
+                  if (args.includes(rows[i].id)) rows.splice(i, 1);
+                }
               }
               return {};
             },
@@ -69,6 +70,19 @@ describe('feedback function', () => {
     const created = await onRequest({ request: post({ message: '新的反饋內容在這裡' }), env: e });
     expect(created.status).toBe(200);
     expect(e.DB.rows.map((row: any) => row.message)).toEqual(['最近的反饋內容', '新的反饋內容在這裡']);
+  });
+
+  it('batch-deletes checked items by ids', async () => {
+    const e = env();
+    for (const message of ['第一則留言內容', '第二則留言內容', '第三則留言內容']) {
+      await onRequest({ request: post({ message }), env: e });
+    }
+    const ids = e.DB.rows.slice(0, 2).map((row: any) => row.id).join(',');
+    const removed = await onRequest({
+      request: new Request('https://example.test/api/feedback?ids=' + ids, { method: 'DELETE', headers: { 'x-admin-password': 'test-pass' } }), env: e,
+    });
+    expect(removed.status).toBe(200);
+    expect(e.DB.rows.map((row: any) => row.message)).toEqual(['第三則留言內容']);
   });
 
   it('returns 503 when not configured', async () => {

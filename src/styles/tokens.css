@@ -934,3 +934,8 @@ button:disabled{opacity:.62}
 .feedback-admin-dialog label{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:650;color:var(--ink)}
 .feedback-admin-dialog input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:400;box-sizing:border-box}
 @media(max-width:560px){.feedback-admin-overlay{align-items:end;padding:8px}.feedback-admin-dialog{max-height:88dvh;border-radius:18px 18px 12px 12px}}
+.feedback-batch-bar{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:13px;color:var(--muted)}
+.feedback-admin-dialog .feedback-check-all{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px}
+.feedback-admin-dialog .feedback-check-all input,.feedback-item-head input[type="checkbox"]{width:18px;min-height:18px;height:18px;padding:0;accent-color:var(--accent-strong)}
+.feedback-batch-delete{margin-left:auto;min-height:36px;padding:0 14px;border:1px solid #b96c63;border-radius:9px;background:transparent;color:#b96c63;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.feedback-batch-delete:disabled{opacity:.45;cursor:not-allowed}
