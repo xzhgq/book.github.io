@@ -274,29 +274,37 @@ function FeedbackPanel() {
         {status === 'sending' ? '送出中…' : '送出反饋'}
       </button>
       <p><small>請勿在反饋中填寫密碼或私人作品內容。也可以到 IRC 聊天室即時交流：<a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">Libera Chat ##zhtwq</a></small></p>
-      <button type="button" className="feedback-admin-toggle" onClick={() => setShowAdmin((value) => !value)}>站長查看</button>
+      <button type="button" className="feedback-admin-toggle" onClick={() => setShowAdmin(true)}>站長查看</button>
       {showAdmin && (
-        <div className="feedback-admin">
-          <label>管理員密碼
-            <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="current-password" />
-          </label>
-          <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>查看反饋</button>
-          {adminError && <p className="feedback-error">{adminError}</p>}
-          {items && (items.length === 0 ? <p>目前沒有反饋。</p> : (
-            <ul className="feedback-list">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <div className="feedback-item-head">
-                    <strong>{item.category}</strong>
-                    <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
-                    <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
-                    <button type="button" onClick={() => void removeItem(item.id)}>刪除</button>
-                  </div>
-                  <p>{item.message}</p>
-                </li>
+        <div className="feedback-admin-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdmin(false); }}>
+          <section className="feedback-admin-dialog" role="dialog" aria-modal="true" aria-label="站長查看留言">
+            <header className="feedback-admin-header">
+              <h3>站長查看</h3>
+              <button type="button" className="quiet-button" aria-label="關閉站長查看" onClick={() => setShowAdmin(false)}>×</button>
+            </header>
+            <div className="feedback-admin">
+              <label>管理員密碼
+                <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="current-password" />
+              </label>
+              <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>查看留言</button>
+              {adminError && <p className="feedback-error">{adminError}</p>}
+              {items && (items.length === 0 ? <p>目前沒有留言。</p> : (
+                <ul className="feedback-list">
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <div className="feedback-item-head">
+                        <strong>{item.category}</strong>
+                        <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
+                        <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
+                        <button type="button" onClick={() => void removeItem(item.id)}>刪除</button>
+                      </div>
+                      <p>{item.message}</p>
+                    </li>
+                  ))}
+                </ul>
               ))}
-            </ul>
-          ))}
+            </div>
+          </section>
         </div>
       )}
     </section>
