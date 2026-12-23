@@ -160,3 +160,9 @@ https://errorh.pages.dev/
 願每一個開始的故事，都有機會走到最後一章。
 
 ✦ Cloud Manuscript — 讓每個故事，都有自己的天空。
+
+## 授權
+
+本專案採用 GNU Affero General Public License v3.0 或更新版本（AGPL-3.0-or-later）。
+你可以自由使用、修改與散布，但修改後的版本（包括架站提供服務）必須以相同授權公開原始碼。
+詳見 [LICENSE](LICENSE)。
