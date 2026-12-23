@@ -223,187 +223,13 @@ function reportStat(event: 'visit' | 'open' | 'write') {
 interface FeedbackItem { id: number; category: string; nickname: string; contact: string; message: string; created_at: string }
 
 function FeedbackPanel() {
-  const [category, setCategory] = useState('使用問題');
-  const [nickname, setNickname] = useState('');
-  const [contact, setContact] = useState('');
-  const [message, setMessage] = useState('');
-  const [website, setWebsite] = useState('');
-  const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
-  const [errorText, setErrorText] = useState('');
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [adminPassword, setAdminPassword] = useState('');
-  const [items, setItems] = useState<FeedbackItem[] | null>(null);
-  const [adminError, setAdminError] = useState('');
-  const [selected, setSelected] = useState<number[]>([]);
-  const [stats, setStats] = useState<any>(null);
-  const [adminTab, setAdminTab] = useState<'stats' | 'messages'>('stats');
-  const [confirmResetStats, setConfirmResetStats] = useState(false);
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('cloud-manuscript-admin-password');
-      if (saved) setAdminPassword(saved);
-    } catch { /* 忽略 */ }
-  }, []);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  async function submit() {
-    if (status === 'sending') return;
-    setStatus('sending'); setErrorText('');
-    try {
-      const response = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ category, nickname, contact, message, website }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || '送出失敗，請稍後再試。');
-      setStatus('done'); setMessage('');
-    } catch (error) {
-      setStatus('error');
-      setErrorText(error instanceof Error ? error.message : '送出失敗，請稍後再試。');
-    }
-  }
-
-  async function loadItems(passwordOverride?: string) {
-    const password = passwordOverride ?? adminPassword;
-    setAdminError('');
-    try {
-      const response = await fetch('/api/feedback', { headers: { 'x-admin-password': password } });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || '讀取失敗。');
-      try {
-        window.localStorage.setItem('cloud-manuscript-owner', '1');
-        window.localStorage.setItem('cloud-manuscript-admin-password', password);
-      } catch { /* 忽略 */ }
-      setItems(data.items || []);
-      setSelected([]); setConfirmDelete(false);
-      const statsResponse = await fetch('/api/stats', { headers: { 'x-admin-password': password } });
-      if (statsResponse.ok) setStats(await statsResponse.json().catch(() => null));
-    } catch (error) {
-      setAdminError(error instanceof Error ? error.message : '讀取失敗。');
-    }
-  }
-
-  async function removeItems(ids: number[]) {
-    if (!ids.length) return;
-    await fetch('/api/feedback?ids=' + ids.join(','), { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
-    setItems((current) => (current ? current.filter((item) => !ids.includes(item.id)) : current));
-    setSelected((current) => current.filter((id) => !ids.includes(id)));
-    setConfirmDelete(false);
-  }
-
-  function toggleSelected(id: number) {
-    setConfirmDelete(false);
-    setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
-  }
-
   return (
     <section className="about-section feedback-panel">
       <h3>💬 聯絡我們</h3>
-      <p>遇到問題、有功能建議，或想聊聊寫作，都可以在這裡留言，不用註冊。送出後站長會看到；想收到回覆的話，留下聯絡方式即可。</p>
-      <label>類別
-        <select value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option>使用問題</option><option>功能建議</option><option>錯誤回報</option><option>其他</option>
-        </select>
-      </label>
-      <label>暱稱（可留空）
-        <input value={nickname} maxLength={30} onChange={(event) => setNickname(event.target.value)} placeholder="怎麼稱呼你" />
-      </label>
-      <label>聯絡方式（可留空，想收到回覆再填）
-        <input value={contact} maxLength={100} onChange={(event) => setContact(event.target.value)} placeholder="Email 或其他聯絡方式" />
-      </label>
-      <label>反饋內容
-        <textarea value={message} maxLength={2000} rows={6} onChange={(event) => setMessage(event.target.value)} placeholder="請描述你遇到的問題或建議（至少 5 個字）" />
-      </label>
-      <input className="feedback-honeypot" value={website} onChange={(event) => setWebsite(event.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-      {status === 'done' && <p className="feedback-success">已送出，謝謝你的反饋！</p>}
-      {status === 'error' && <p className="feedback-error">{errorText}</p>}
-      <button type="button" className="feedback-submit" disabled={status === 'sending' || message.trim().length < 5} onClick={() => void submit()}>
-        {status === 'sending' ? '送出中…' : '送出反饋'}
-      </button>
-      <p><small>請勿在反饋中填寫密碼或私人作品內容。也可以到 IRC 聊天室即時交流：<a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">Libera Chat ##zhtwq</a></small></p>
+      <p>遇到問題、有功能建議，或想聊聊寫作，歡迎到 GitHub Issues 留言。留言是公開的，站長會在那裡回覆；需要 GitHub 帳號，沒有帳號可以免費註冊。</p>
+      <p><a className="feedback-submit" href="https://github.com/xzhgq/book.github.io/issues" target="_blank" rel="noreferrer">前往 GitHub Issues 留言</a></p>
+      <p><small>請勿在留言中填寫密碼或私人作品內容。也可以到 IRC 聊天室即時交流：<a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">Libera Chat ##zhtwq</a></small></p>
       <button type="button" className="feedback-admin-toggle" onClick={() => { window.location.hash = 'admin'; }}>站長查看</button>
-      <button type="button" className="feedback-admin-toggle" hidden onClick={() => {
-        setShowAdmin(true);
-        try {
-          const saved = window.localStorage.getItem('cloud-manuscript-admin-password');
-          if (saved && !items && !stats) { setAdminPassword(saved); void loadItems(saved); }
-        } catch { /* 忽略 */ }
-      }}>站長查看</button>
-      {showAdmin && (
-        <div className="feedback-admin-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdmin(false); }}>
-          <section className="feedback-admin-dialog" role="dialog" aria-modal="true" aria-label="站長查看留言">
-            <header className="feedback-admin-header">
-              <h3>站長查看</h3>
-              <button type="button" className="quiet-button" aria-label="關閉站長查看" onClick={() => setShowAdmin(false)}>×</button>
-            </header>
-            <div className="feedback-admin">
-              <label>管理員密碼
-                <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="current-password" />
-              </label>
-              <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>進入站長查看</button>
-              {(stats || items) && <button type="button" className="feedback-admin-toggle" onClick={() => {
-                try { window.localStorage.removeItem('cloud-manuscript-admin-password'); } catch { /* 忽略 */ }
-                setAdminPassword(''); setItems(null); setStats(null); setAdminError('');
-              }}>站長登出</button>}
-              {adminError && <p className="feedback-error">{adminError}</p>}
-              {(stats || items) && (
-                <div className="feedback-admin-tabs" role="tablist" aria-label="站長查看分類">
-                  <button type="button" role="tab" aria-selected={adminTab === 'stats'} className={adminTab === 'stats' ? 'active' : ''} onClick={() => setAdminTab('stats')}>📊 流量統計</button>
-                  <button type="button" role="tab" aria-selected={adminTab === 'messages'} className={adminTab === 'messages' ? 'active' : ''} onClick={() => setAdminTab('messages')}>💬 留言{items ? `（${items.length}）` : ''}</button>
-                </div>
-              )}
-              {adminTab === 'stats' && stats && (
-                <div className="feedback-stats">
-                  <h4>流量統計（匿名計數）</h4>
-                  <table>
-                    <thead><tr><th></th><th>訪客</th><th>打開網站</th><th>打開作品</th><th>有打字</th></tr></thead>
-                    <tbody>
-                      <tr><th>今日</th><td>{stats.today.visitors}</td><td>{stats.today.visits}</td><td>{stats.today.opens}</td><td>{stats.today.writes}</td></tr>
-                      <tr><th>近 7 天</th><td>{stats.last7.visitors}</td><td>{stats.last7.visits}</td><td>{stats.last7.opens}</td><td>{stats.last7.writes}</td></tr>
-                      <tr><th>近 30 天</th><td>{stats.last30.visitors}</td><td>{stats.last30.visits}</td><td>{stats.last30.opens}</td><td>{stats.last30.writes}</td></tr>
-                    </tbody>
-                  </table>
-                  <small>只記人數，不記是誰、不記作品內容；訪客以當日雜湊去重，無法跨日追蹤。</small>
-                  <button type="button" className="feedback-batch-delete" onClick={() => {
-                    if (!confirmResetStats) { setConfirmResetStats(true); return; }
-                    void fetch('/api/stats', { method: 'DELETE', headers: { 'x-admin-password': adminPassword } })
-                      .then(() => { setConfirmResetStats(false); return loadItems(); });
-                  }}>{confirmResetStats ? '確認清空全部統計？' : '清空歸零'}</button>
-                </div>
-              )}
-              {adminTab === 'messages' && items && (items.length === 0 ? <p>目前沒有留言。</p> : (
-                <>
-                  <div className="feedback-batch-bar">
-                    <label className="feedback-check-all">
-                      <input type="checkbox" checked={selected.length === items.length} onChange={(event) => { setConfirmDelete(false); setSelected(event.target.checked ? items.map((item) => item.id) : []); }} />
-                      全選
-                    </label>
-                    <span>已勾選 {selected.length} 則</span>
-                    <button type="button" className="feedback-batch-delete" disabled={!selected.length} onClick={() => { if (confirmDelete) void removeItems(selected); else setConfirmDelete(true); }}>
-                      {confirmDelete ? `確認刪除 ${selected.length} 則？` : '刪除已勾選'}
-                    </button>
-                  </div>
-                  <ul className="feedback-list">
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <div className="feedback-item-head">
-                          <input type="checkbox" aria-label="勾選這則留言" checked={selected.includes(item.id)} onChange={() => toggleSelected(item.id)} />
-                          <strong>{item.category}</strong>
-                          <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
-                          <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
-                          <button type="button" onClick={() => void removeItems([item.id])}>刪除</button>
-                        </div>
-                        <p>{item.message}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
     </section>
   );
 }
@@ -491,12 +317,12 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。只有在你主動使用 AI 助手並按下送出時，輸入內容才會送往外部 AI 服務處理。</p>
             <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在備份作品前確認內容及資料的安全性。</p>
             <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
-            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請用上方「聯絡我們」分頁留言，送出後站長會看到。請勿提交私人作品內容、密碼或其他敏感資料。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請用上方「聯絡我們」分頁前往 GitHub Issues 留言，站長會在那裡回覆。請勿提交私人作品內容、密碼或其他敏感資料。</p>
             <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
           </section>
           <section className="about-section">
             <h3>🗺️ 八、聯絡與交流</h3>
-            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，請用上方「聯絡我們」分頁留言，不用註冊，送出後站長會看到。想即時聊天交流，也可以來 IRC 聊天室，取一個暱稱就能進入，不用註冊帳號；站長不一定隨時在線上。</p>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，請用上方「聯絡我們」分頁前往 GitHub Issues 留言（需要 GitHub 帳號），站長會在那裡回覆。想即時聊天交流，也可以來 IRC 聊天室，取一個暱稱就能進入，不用註冊帳號；站長不一定隨時在線上。</p>
             <p><strong>IRC 聊天室（Libera Chat ##zhtwq）：</strong><br/><a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">https://web.libera.chat/##zhtwq</a></p>
             <p><strong>專案 README：</strong><br/><a href="https://github.com/xzhgq/book.github.io" target="_blank" rel="noreferrer">https://github.com/xzhgq/book.github.io</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>

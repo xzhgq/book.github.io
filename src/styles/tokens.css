@@ -916,7 +916,7 @@ button:disabled{opacity:.62}
 .feedback-panel select,.feedback-panel input,.feedback-panel textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:400;box-sizing:border-box}
 .feedback-panel textarea{resize:vertical;line-height:1.7}
 .feedback-honeypot{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0}
-.feedback-submit{min-height:46px;padding:0 20px;border:0;border-radius:11px;background:var(--accent-strong);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.feedback-submit{display:inline-flex;align-items:center;text-decoration:none;min-height:46px;padding:0 20px;border:0;border-radius:11px;background:var(--accent-strong);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .feedback-submit:disabled{opacity:.55;cursor:not-allowed}
 .feedback-success{color:var(--accent-strong);font-weight:700}
 .feedback-error{color:#b34a3d;font-weight:650}
