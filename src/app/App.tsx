@@ -203,6 +203,9 @@ function downloadBlob(blob: Blob, filename: string) {
 // 後端只記計數與當日雜湊，不記是誰、不記作品內容（站長 2026-12-23 定案）。
 function reportStat(event: 'visit' | 'open' | 'write') {
   try {
+    // 站長自己的裝置不列入計算（站長 2026-12-23 定案）：
+    // 成功輸入站長密碼的裝置會被標記，之後不再回報統計。
+    if (window.localStorage.getItem('cloud-manuscript-owner') === '1') return;
     const key = 'cloud-manuscript-stat-' + event + '-' + localDateKey();
     if (window.sessionStorage.getItem(key)) return;
     window.sessionStorage.setItem(key, '1');
@@ -260,6 +263,7 @@ function FeedbackPanel() {
       const response = await fetch('/api/feedback', { headers: { 'x-admin-password': adminPassword } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || '讀取失敗。');
+      try { window.localStorage.setItem('cloud-manuscript-owner', '1'); } catch { /* 忽略 */ }
       setItems(data.items || []);
       setSelected([]); setConfirmDelete(false);
       const statsResponse = await fetch('/api/stats', { headers: { 'x-admin-password': adminPassword } });
