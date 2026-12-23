@@ -238,6 +238,12 @@ function FeedbackPanel() {
   const [stats, setStats] = useState<any>(null);
   const [adminTab, setAdminTab] = useState<'stats' | 'messages'>('stats');
   const [confirmResetStats, setConfirmResetStats] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('cloud-manuscript-admin-password');
+      if (saved) setAdminPassword(saved);
+    } catch { /* 忽略 */ }
+  }, []);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function submit() {
@@ -264,7 +270,10 @@ function FeedbackPanel() {
       const response = await fetch('/api/feedback', { headers: { 'x-admin-password': adminPassword } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || '讀取失敗。');
-      try { window.localStorage.setItem('cloud-manuscript-owner', '1'); } catch { /* 忽略 */ }
+      try {
+        window.localStorage.setItem('cloud-manuscript-owner', '1');
+        window.localStorage.setItem('cloud-manuscript-admin-password', adminPassword);
+      } catch { /* 忽略 */ }
       setItems(data.items || []);
       setSelected([]); setConfirmDelete(false);
       const statsResponse = await fetch('/api/stats', { headers: { 'x-admin-password': adminPassword } });
@@ -325,6 +334,10 @@ function FeedbackPanel() {
                 <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="current-password" />
               </label>
               <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>進入站長查看</button>
+              {(stats || items) && <button type="button" className="feedback-admin-toggle" onClick={() => {
+                try { window.localStorage.removeItem('cloud-manuscript-admin-password'); } catch { /* 忽略 */ }
+                setAdminPassword(''); setItems(null); setStats(null); setAdminError('');
+              }}>站長登出</button>}
               {adminError && <p className="feedback-error">{adminError}</p>}
               {(stats || items) && (
                 <div className="feedback-admin-tabs" role="tablist" aria-label="站長查看分類">
