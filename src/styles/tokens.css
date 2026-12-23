@@ -871,11 +871,8 @@ button { touch-action: manipulation; }
 .confirm-cancel{border:1px solid var(--line);background:transparent;color:var(--ink)}
 .confirm-ok{background:var(--accent-strong);color:#fff}
 .confirm-ok.danger{background:#b34a3d;color:#fff}
-/* A3 工具列：桌面捲動加右緣漸層提示，手機直接換行全部可見 */
-.writing-tool-row{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
-@media(max-width:720px){
-  .writing-tool-row{flex-wrap:wrap;overflow-x:visible;-webkit-mask-image:none;mask-image:none}
-}
+/* A3 工具列：維持單排左右滑動，右緣漸層提示還能滑 */
+.writing-tool-row{flex-wrap:nowrap;overflow-x:auto;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
 /* A4 AI 外送提醒 */
 .ai-privacy-warning{padding:11px 12px;border:1px solid #c9a227;border-radius:12px;background:rgba(201,162,39,.12);color:var(--ink)!important;font-size:12px;line-height:1.7}
 /* A5 每日提醒勾選框不要被全域 input 樣式撐大 */
