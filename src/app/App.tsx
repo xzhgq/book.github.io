@@ -1703,7 +1703,7 @@ export function App() {
 
   if (activeProject && activeSection) {
     return (
-      <main className={`writing-app${readingMode ? ' reading-mode' : ''}${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}><ChristmasSnow />
+      <main className={`writing-app${readingMode ? ' reading-mode' : ''}${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
