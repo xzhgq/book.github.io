@@ -948,3 +948,6 @@ button:disabled{opacity:.62}
 .feedback-stats th,.feedback-stats td{padding:5px 4px;border-bottom:1px solid var(--line)}
 .feedback-stats tbody th{text-align:left;font-weight:600}
 .feedback-stats small{display:block;margin-top:8px;color:var(--muted)}
+.feedback-admin-tabs{display:flex;gap:8px;margin:14px 0 4px}
+.feedback-admin-tabs button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.feedback-admin-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}

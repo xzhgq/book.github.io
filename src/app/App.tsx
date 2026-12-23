@@ -233,6 +233,7 @@ function FeedbackPanel() {
   const [adminError, setAdminError] = useState('');
   const [selected, setSelected] = useState<number[]>([]);
   const [stats, setStats] = useState<any>(null);
+  const [adminTab, setAdminTab] = useState<'stats' | 'messages'>('stats');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function submit() {
@@ -318,9 +319,15 @@ function FeedbackPanel() {
               <label>管理員密碼
                 <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="current-password" />
               </label>
-              <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>查看留言</button>
+              <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>進入站長查看</button>
               {adminError && <p className="feedback-error">{adminError}</p>}
-              {stats && (
+              {(stats || items) && (
+                <div className="feedback-admin-tabs" role="tablist" aria-label="站長查看分類">
+                  <button type="button" role="tab" aria-selected={adminTab === 'stats'} className={adminTab === 'stats' ? 'active' : ''} onClick={() => setAdminTab('stats')}>📊 流量統計</button>
+                  <button type="button" role="tab" aria-selected={adminTab === 'messages'} className={adminTab === 'messages' ? 'active' : ''} onClick={() => setAdminTab('messages')}>💬 留言{items ? `（${items.length}）` : ''}</button>
+                </div>
+              )}
+              {adminTab === 'stats' && stats && (
                 <div className="feedback-stats">
                   <h4>流量統計（匿名計數）</h4>
                   <table>
@@ -334,7 +341,7 @@ function FeedbackPanel() {
                   <small>只記人數，不記是誰、不記作品內容；訪客以當日雜湊去重，無法跨日追蹤。</small>
                 </div>
               )}
-              {items && (items.length === 0 ? <p>目前沒有留言。</p> : (
+              {adminTab === 'messages' && items && (items.length === 0 ? <p>目前沒有留言。</p> : (
                 <>
                   <div className="feedback-batch-bar">
                     <label className="feedback-check-all">
