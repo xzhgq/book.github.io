@@ -199,6 +199,24 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 
+// 匿名流量統計：每天每種事件每台裝置只報一次（sessionStorage 去重），
+// 後端只記計數與當日雜湊，不記是誰、不記作品內容（站長 2026-12-23 定案）。
+function reportStat(event: 'visit' | 'open' | 'write') {
+  try {
+    const key = 'cloud-manuscript-stat-' + event + '-' + localDateKey();
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, '1');
+    void fetch('/api/stats', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ event }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // 統計失敗不影響寫作
+  }
+}
+
 interface FeedbackItem { id: number; category: string; nickname: string; contact: string; message: string; created_at: string }
 
 function FeedbackPanel() {
@@ -214,6 +232,7 @@ function FeedbackPanel() {
   const [items, setItems] = useState<FeedbackItem[] | null>(null);
   const [adminError, setAdminError] = useState('');
   const [selected, setSelected] = useState<number[]>([]);
+  const [stats, setStats] = useState<any>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function submit() {
@@ -242,6 +261,8 @@ function FeedbackPanel() {
       if (!response.ok) throw new Error(data.error || '讀取失敗。');
       setItems(data.items || []);
       setSelected([]); setConfirmDelete(false);
+      const statsResponse = await fetch('/api/stats', { headers: { 'x-admin-password': adminPassword } });
+      if (statsResponse.ok) setStats(await statsResponse.json().catch(() => null));
     } catch (error) {
       setAdminError(error instanceof Error ? error.message : '讀取失敗。');
     }
@@ -299,6 +320,20 @@ function FeedbackPanel() {
               </label>
               <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>查看留言</button>
               {adminError && <p className="feedback-error">{adminError}</p>}
+              {stats && (
+                <div className="feedback-stats">
+                  <h4>流量統計（匿名計數）</h4>
+                  <table>
+                    <thead><tr><th></th><th>訪客</th><th>打開網站</th><th>打開作品</th><th>有打字</th></tr></thead>
+                    <tbody>
+                      <tr><th>今日</th><td>{stats.today.visitors}</td><td>{stats.today.visits}</td><td>{stats.today.opens}</td><td>{stats.today.writes}</td></tr>
+                      <tr><th>近 7 天</th><td>{stats.last7.visitors}</td><td>{stats.last7.visits}</td><td>{stats.last7.opens}</td><td>{stats.last7.writes}</td></tr>
+                      <tr><th>近 30 天</th><td>{stats.last30.visitors}</td><td>{stats.last30.visits}</td><td>{stats.last30.opens}</td><td>{stats.last30.writes}</td></tr>
+                    </tbody>
+                  </table>
+                  <small>只記人數，不記是誰、不記作品內容；訪客以當日雜湊去重，無法跨日追蹤。</small>
+                </div>
+              )}
               {items && (items.length === 0 ? <p>目前沒有留言。</p> : (
                 <>
                   <div className="feedback-batch-bar">
@@ -766,6 +801,12 @@ export function App() {
     void refreshProjects().finally(() => { if (active) setReady(true); });
     return () => { active = false; };
   }, [refreshProjects]);
+
+  useEffect(() => { reportStat('visit'); }, []);
+
+  useEffect(() => {
+    if (activeProject) reportStat('open');
+  }, [activeProject]);
 
   useEffect(() => {
     window.document.documentElement.dataset.theme = theme;
@@ -1743,7 +1784,7 @@ export function App() {
               onChange={(plainText, serializedState) => {
                 if (statsDocumentRef.current === document?.id) {
                   const added = Math.max(0, countCharacters(plainText) - countCharacters(statsDraftRef.current));
-                  if (added > 0) recordWriting(added);
+                  if (added > 0) { recordWriting(added); reportStat('write'); }
                 }
                 statsDraftRef.current = plainText;
                 setDraft(plainText);
