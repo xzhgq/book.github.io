@@ -199,8 +199,112 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 
+interface FeedbackItem { id: number; category: string; nickname: string; contact: string; message: string; created_at: string }
+
+function FeedbackPanel() {
+  const [category, setCategory] = useState('使用問題');
+  const [nickname, setNickname] = useState('');
+  const [contact, setContact] = useState('');
+  const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState('');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
+  const [errorText, setErrorText] = useState('');
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [items, setItems] = useState<FeedbackItem[] | null>(null);
+  const [adminError, setAdminError] = useState('');
+
+  async function submit() {
+    if (status === 'sending') return;
+    setStatus('sending'); setErrorText('');
+    try {
+      const response = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ category, nickname, contact, message, website }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || '送出失敗，請稍後再試。');
+      setStatus('done'); setMessage('');
+    } catch (error) {
+      setStatus('error');
+      setErrorText(error instanceof Error ? error.message : '送出失敗，請稍後再試。');
+    }
+  }
+
+  async function loadItems() {
+    setAdminError('');
+    try {
+      const response = await fetch('/api/feedback', { headers: { 'x-admin-password': adminPassword } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || '讀取失敗。');
+      setItems(data.items || []);
+    } catch (error) {
+      setAdminError(error instanceof Error ? error.message : '讀取失敗。');
+    }
+  }
+
+  async function removeItem(id: number) {
+    await fetch('/api/feedback?id=' + id, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
+    setItems((current) => (current ? current.filter((item) => item.id !== id) : current));
+  }
+
+  return (
+    <section className="about-section feedback-panel">
+      <h3>💬 反饋／聯絡我們</h3>
+      <p>遇到問題、有功能建議，或想聊聊寫作，都可以在這裡留言，不用註冊。送出後站長會看到；想收到回覆的話，留下聯絡方式即可。</p>
+      <label>類別
+        <select value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option>使用問題</option><option>功能建議</option><option>錯誤回報</option><option>其他</option>
+        </select>
+      </label>
+      <label>暱稱（可留空）
+        <input value={nickname} maxLength={30} onChange={(event) => setNickname(event.target.value)} placeholder="怎麼稱呼你" />
+      </label>
+      <label>聯絡方式（可留空，想收到回覆再填）
+        <input value={contact} maxLength={100} onChange={(event) => setContact(event.target.value)} placeholder="Email 或其他聯絡方式" />
+      </label>
+      <label>反饋內容
+        <textarea value={message} maxLength={2000} rows={6} onChange={(event) => setMessage(event.target.value)} placeholder="請描述你遇到的問題或建議（至少 5 個字）" />
+      </label>
+      <input className="feedback-honeypot" value={website} onChange={(event) => setWebsite(event.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" />
+      {status === 'done' && <p className="feedback-success">已送出，謝謝你的反饋！</p>}
+      {status === 'error' && <p className="feedback-error">{errorText}</p>}
+      <button type="button" className="feedback-submit" disabled={status === 'sending' || message.trim().length < 5} onClick={() => void submit()}>
+        {status === 'sending' ? '送出中…' : '送出反饋'}
+      </button>
+      <p><small>請勿在反饋中填寫密碼或私人作品內容。也可以到 IRC 聊天室即時交流：<a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">Libera Chat ##zhtwq</a></small></p>
+      <button type="button" className="feedback-admin-toggle" onClick={() => setShowAdmin((value) => !value)}>站長查看</button>
+      {showAdmin && (
+        <div className="feedback-admin">
+          <label>管理員密碼
+            <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="current-password" />
+          </label>
+          <button type="button" className="feedback-submit" disabled={!adminPassword} onClick={() => void loadItems()}>查看反饋</button>
+          {adminError && <p className="feedback-error">{adminError}</p>}
+          {items && (items.length === 0 ? <p>目前沒有反饋。</p> : (
+            <ul className="feedback-list">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <div className="feedback-item-head">
+                    <strong>{item.category}</strong>
+                    <span>{item.nickname || '匿名'}{item.contact ? ' · ' + item.contact : ''}</span>
+                    <time>{new Date(item.created_at).toLocaleString('zh-TW')}</time>
+                    <button type="button" onClick={() => void removeItem(item.id)}>刪除</button>
+                  </div>
+                  <p>{item.message}</p>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function AboutDialog({ onClose }: { onClose: () => void }) {
-  const [activeTab, setActiveTab] = useState<'about' | 'updates'>('about');
+  const [activeTab, setActiveTab] = useState<'about' | 'updates' | 'feedback'>('about');
   return (
     <div className="about-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
@@ -215,7 +319,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <nav className="about-tabs" aria-label="關於資訊">
           <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
           <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
-          <a className="about-feedback-link" href="https://web.libera.chat/##zhtwq">請聯絡我們</a>
+          <button type="button" className={activeTab === 'feedback' ? 'active' : ''} aria-current={activeTab === 'feedback' ? 'page' : undefined} onClick={() => setActiveTab('feedback')}>反饋</button>
         </nav>
         {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
@@ -281,12 +385,12 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。只有在你主動使用 AI 助手並按下送出時，輸入內容才會送往外部 AI 服務處理。</p>
             <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在備份作品前確認內容及資料的安全性。</p>
             <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
-            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，歡迎到我們的 IRC 聊天室留言（連結見下方「聯絡與交流」）。請勿提交私人作品內容、密碼或其他敏感資料。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請用上方「反饋」分頁留言，送出後站長會看到。請勿提交私人作品內容、密碼或其他敏感資料。</p>
             <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
           </section>
           <section className="about-section">
             <h3>🗺️ 八、聯絡與交流</h3>
-            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，歡迎來 IRC 聊天室找我們聊聊。IRC 是一種即時文字聊天室，點下面的連結、取一個暱稱就能進入留言，不用註冊帳號；站長不一定隨時在線上，留言後請稍等回覆。</p>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，請用上方「反饋」分頁留言，不用註冊，送出後站長會看到。想即時聊天交流，也可以來 IRC 聊天室，取一個暱稱就能進入，不用註冊帳號；站長不一定隨時在線上。</p>
             <p><strong>IRC 聊天室（Libera Chat ##zhtwq）：</strong><br/><a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">https://web.libera.chat/##zhtwq</a></p>
             <p><strong>專案 README：</strong><br/><a href="https://github.com/xzhgq/book.github.io" target="_blank" rel="noreferrer">https://github.com/xzhgq/book.github.io</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>
@@ -302,7 +406,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><strong>✦ Cloud Manuscript — 讓每個故事，都有自己的天空。</strong></p>
           </section>
 
-        </div> : <div className="about-body">
+        </div> : activeTab === 'updates' ? <div className="about-body">
           <section className="about-section about-update">
             <div className="about-update-heading"><h3>🛠️ 更新版本</h3><span>v2.1.9</span></div>
             <p className="about-update-date">2026 年 12 月 23 日｜v2.1.9</p>
@@ -323,6 +427,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>分享說明調整：</strong>移除關於頁容易誤解的分享字句，維持免註冊、本機保存的定位，不新增分享功能。</li>
               <li><strong>專案連結修正：</strong>關於頁與 README 的專案連結改為正確的專案位置。</li>
               <li><strong>聯絡方式白話化：</strong>聯絡說明改為 IRC 聊天室介紹，取暱稱即可進入留言、不用註冊，連結不變。</li>
+              <li><strong>網站內建反饋表單：</strong>關於頁新增「反饋」分頁，不用註冊即可留言，送出後站長會看到；IRC 改為即時交流用途。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -386,9 +491,9 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>資料保存：</strong>以瀏覽器本機資料庫保存作品，並提供備份匯出與還原，降低資料遺失風險。</li>
             </ul>
           </section>
-        </div>}
+        </div> : <div className="about-body"><FeedbackPanel /></div>}
         <footer className="about-footer">
-          <a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">反饋／聯絡我們</a>
+          <button type="button" onClick={() => setActiveTab('feedback')}>反饋／聯絡我們</button>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
         </footer>
       </section>

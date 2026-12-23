@@ -910,3 +910,20 @@ button:disabled{opacity:.62}
 .snapshot-create{min-height:38px;padding:0 14px;border-radius:10px;background:var(--accent-strong);color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
 .snapshot-empty{display:grid;justify-items:start;gap:12px}
 .snapshot-empty p{margin:0}
+
+/* 網站內建反饋表單 */
+.feedback-panel label{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:650;color:var(--ink)}
+.feedback-panel select,.feedback-panel input,.feedback-panel textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:400;box-sizing:border-box}
+.feedback-panel textarea{resize:vertical;line-height:1.7}
+.feedback-honeypot{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0}
+.feedback-submit{min-height:46px;padding:0 20px;border:0;border-radius:11px;background:var(--accent-strong);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.feedback-submit:disabled{opacity:.55;cursor:not-allowed}
+.feedback-success{color:var(--accent-strong);font-weight:700}
+.feedback-error{color:#b34a3d;font-weight:650}
+.feedback-admin-toggle{margin-top:18px;padding:6px 10px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.feedback-admin{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.feedback-list{display:grid;gap:12px;margin:14px 0 0;padding:0;list-style:none}
+.feedback-list li{padding:12px;border:1px solid var(--line);border-radius:12px}
+.feedback-list p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:break-word}
+.feedback-item-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.feedback-item-head button{margin-left:auto;min-height:30px;padding:0 10px;border:1px solid #b96c63;border-radius:8px;background:transparent;color:#b96c63;font:inherit;font-size:12px;cursor:pointer}
