@@ -251,7 +251,7 @@ function FeedbackPanel() {
 
   return (
     <section className="about-section feedback-panel">
-      <h3>💬 反饋／聯絡我們</h3>
+      <h3>💬 聯絡我們</h3>
       <p>遇到問題、有功能建議，或想聊聊寫作，都可以在這裡留言，不用註冊。送出後站長會看到；想收到回覆的話，留下聯絡方式即可。</p>
       <label>類別
         <select value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -319,7 +319,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <nav className="about-tabs" aria-label="關於資訊">
           <button type="button" className={activeTab === 'about' ? 'active' : ''} aria-current={activeTab === 'about' ? 'page' : undefined} onClick={() => setActiveTab('about')}>關於</button>
           <button type="button" className={activeTab === 'updates' ? 'active' : ''} aria-current={activeTab === 'updates' ? 'page' : undefined} onClick={() => setActiveTab('updates')}>更新日誌</button>
-          <button type="button" className={activeTab === 'feedback' ? 'active' : ''} aria-current={activeTab === 'feedback' ? 'page' : undefined} onClick={() => setActiveTab('feedback')}>反饋</button>
+          <button type="button" className={activeTab === 'feedback' ? 'active' : ''} aria-current={activeTab === 'feedback' ? 'page' : undefined} onClick={() => setActiveTab('feedback')}>聯絡我們</button>
         </nav>
         {activeTab === 'about' ? <div className="about-body">
           <section className="about-section">
@@ -385,12 +385,12 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
             <p><strong>資料保存：</strong>作品、章節及相關設定預設儲存在目前裝置的瀏覽器本機資料庫。雲朵手稿不會因你單純編輯作品而自動將正文傳送至開發者的伺服器；清除瀏覽器資料、重設裝置或更換瀏覽器可能造成資料遺失，請定期匯出備份。只有在你主動使用 AI 助手並按下送出時，輸入內容才會送往外部 AI 服務處理。</p>
             <p><strong>使用者責任：</strong>請勿利用本服務從事違法活動、侵害他人著作權或干擾網站正常運作。請在備份作品前確認內容及資料的安全性。</p>
             <p><strong>服務現況與變更：</strong>本服務持續更新，功能、相容性或可用性可能調整；在法律允許範圍內，開發者不保證服務永不中斷。重要作品請保留自行匯出的備份。</p>
-            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請用上方「反饋」分頁留言，送出後站長會看到。請勿提交私人作品內容、密碼或其他敏感資料。</p>
+            <p><strong>聯絡方式：</strong>如有隱私、資料或使用問題，請用上方「聯絡我們」分頁留言，送出後站長會看到。請勿提交私人作品內容、密碼或其他敏感資料。</p>
             <p><small>本說明反映目前網站的資料處理方式；若未來新增帳號、分析或伺服器同步功能，應同步更新本頁內容。</small></p>
           </section>
           <section className="about-section">
             <h3>🗺️ 八、聯絡與交流</h3>
-            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，請用上方「反饋」分頁留言，不用註冊，送出後站長會看到。想即時聊天交流，也可以來 IRC 聊天室，取一個暱稱就能進入，不用註冊帳號；站長不一定隨時在線上。</p>
+            <p>如果你在使用過程中遇到問題、有功能建議，或希望雲朵手稿增加更實用的寫作工具，請用上方「聯絡我們」分頁留言，不用註冊，送出後站長會看到。想即時聊天交流，也可以來 IRC 聊天室，取一個暱稱就能進入，不用註冊帳號；站長不一定隨時在線上。</p>
             <p><strong>IRC 聊天室（Libera Chat ##zhtwq）：</strong><br/><a href="https://web.libera.chat/##zhtwq" target="_blank" rel="noreferrer">https://web.libera.chat/##zhtwq</a></p>
             <p><strong>專案 README：</strong><br/><a href="https://github.com/xzhgq/book.github.io" target="_blank" rel="noreferrer">https://github.com/xzhgq/book.github.io</a></p>
             <p><strong>官方網站：</strong><br/><a href="https://errorh.pages.dev/" target="_blank" rel="noreferrer">https://errorh.pages.dev/</a></p>
@@ -427,7 +427,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               <li><strong>分享說明調整：</strong>移除關於頁容易誤解的分享字句，維持免註冊、本機保存的定位，不新增分享功能。</li>
               <li><strong>專案連結修正：</strong>關於頁與 README 的專案連結改為正確的專案位置。</li>
               <li><strong>聯絡方式白話化：</strong>聯絡說明改為 IRC 聊天室介紹，取暱稱即可進入留言、不用註冊，連結不變。</li>
-              <li><strong>網站內建反饋表單：</strong>關於頁新增「反饋」分頁，不用註冊即可留言，送出後站長會看到；IRC 改為即時交流用途。</li>
+              <li><strong>網站內建聯絡表單：</strong>關於頁新增「聯絡我們」分頁，不用註冊即可留言，送出後站長會看到；IRC 改為即時交流用途。</li>
             </ul>
           </section>
           <section className="about-section about-update">
@@ -493,7 +493,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           </section>
         </div> : <div className="about-body"><FeedbackPanel /></div>}
         <footer className="about-footer">
-          <button type="button" onClick={() => setActiveTab('feedback')}>反饋／聯絡我們</button>
+          <button type="button" onClick={() => setActiveTab('feedback')}>聯絡我們</button>
           <span>作品資料預設保存在目前裝置的瀏覽器中。清除網站資料前，請先匯出備份。</span>
         </footer>
       </section>
