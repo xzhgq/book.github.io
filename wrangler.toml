@@ -3,3 +3,9 @@
 name = "ruuo"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-05"
+
+# 網站內建反饋表單的 D1 資料庫綁定（functions/api/feedback.ts 使用 DB）
+[[d1_databases]]
+binding = "DB"
+database_name = "cloud-manuscript-feedback"
+database_id = "102e2fa6-94b8-46fc-ab82-b9ce4b8de938"

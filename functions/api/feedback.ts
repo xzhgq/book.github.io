@@ -9,6 +9,8 @@ interface FeedbackEnv {
 
 const CATEGORIES = ['使用問題', '功能建議', '錯誤回報', '其他'];
 const MAX_PER_HOUR = 5;
+// 反饋保留 90 天，超過自動清掉，避免資料庫堆垃圾（站長 2026-12-23 定案）
+const RETENTION_DAYS = 90;
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -29,6 +31,12 @@ async function ensureTable(db: any) {
       created_at TEXT NOT NULL
     )`,
   ).run();
+}
+
+// 順手清理：有人送反饋或站長查看時，刪掉超過保留期限的舊反饋，不需另外設定時器
+async function cleanupOld(db: any) {
+  const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await db.prepare('DELETE FROM feedback WHERE created_at < ?').bind(cutoff).run();
 }
 
 async function hashIp(ip: string, salt: string) {
@@ -76,6 +84,7 @@ export async function onRequest(context: { request: Request; env: FeedbackEnv })
     if (recent && Number(recent.n) >= MAX_PER_HOUR) {
       return json({ error: '送出太頻繁了，請一小時後再試。' }, 429);
     }
+    await cleanupOld(env.DB);
     await env.DB.prepare(
       'INSERT INTO feedback (category, nickname, contact, message, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ).bind(category, nickname, contact, message, ipHash, new Date().toISOString()).run();
@@ -84,6 +93,7 @@ export async function onRequest(context: { request: Request; env: FeedbackEnv })
 
   if (request.method === 'GET') {
     if (!isAdmin(request, env)) return json({ error: '密碼錯誤。' }, 401);
+    await cleanupOld(env.DB);
     const rows = await env.DB.prepare(
       'SELECT id, category, nickname, contact, message, created_at FROM feedback ORDER BY id DESC LIMIT 200',
     ).all();

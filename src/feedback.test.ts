@@ -12,6 +12,10 @@ function mockDb() {
             async run() {
               if (sql.startsWith('INSERT')) {
                 rows.push({ id: rows.length + 1, category: args[0], nickname: args[1], contact: args[2], message: args[3], ip_hash: args[4], created_at: args[5] });
+              } else if (sql.includes('created_at <')) {
+                for (let i = rows.length - 1; i >= 0; i--) {
+                  if (rows[i].created_at < args[0]) rows.splice(i, 1);
+                }
               } else if (sql.startsWith('DELETE')) {
                 const index = rows.findIndex((row) => row.id === args[0]);
                 if (index >= 0) rows.splice(index, 1);
@@ -56,6 +60,15 @@ describe('feedback function', () => {
     const spam = await onRequest({ request: post({ message: '這是垃圾訊息內容', website: 'http://spam' }), env: e });
     expect(spam.status).toBe(200);
     expect(e.DB.rows).toHaveLength(0);
+  });
+
+  it('auto-cleans feedback older than 90 days on submit', async () => {
+    const e = env();
+    e.DB.rows.push({ id: 1, category: '其他', nickname: '', contact: '', message: '很久以前的反饋', ip_hash: 'x', created_at: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString() });
+    e.DB.rows.push({ id: 2, category: '其他', nickname: '', contact: '', message: '最近的反饋內容', ip_hash: 'y', created_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString() });
+    const created = await onRequest({ request: post({ message: '新的反饋內容在這裡' }), env: e });
+    expect(created.status).toBe(200);
+    expect(e.DB.rows.map((row: any) => row.message)).toEqual(['最近的反饋內容', '新的反饋內容在這裡']);
   });
 
   it('returns 503 when not configured', async () => {
