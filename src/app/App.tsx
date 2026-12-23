@@ -596,6 +596,73 @@ function BackToTopButton() {
   );
 }
 
+function ChristmasSnow() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const today = new Date();
+  const inSeason = today.getMonth() === 11 && today.getDate() >= 20 && today.getDate() <= 26;
+  useEffect(() => {
+    if (!inSeason) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    const flakes = Array.from({ length: 110 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 1 + Math.random() * 2.4,
+      speed: 0.35 + Math.random() * 0.9,
+      drift: Math.random() * Math.PI * 2,
+      opacity: 0.35 + Math.random() * 0.55,
+    }));
+    let frame = 0;
+    let last = performance.now();
+    const tick = (time: number) => {
+      const delta = Math.min(50, time - last) / 16.7;
+      last = time;
+      context.clearRect(0, 0, width, height);
+      for (const flake of flakes) {
+        flake.y += flake.speed * delta;
+        flake.drift += 0.008 * delta;
+        flake.x += Math.sin(flake.drift) * 0.35 * delta;
+        if (flake.y > height + 4) { flake.y = -4; flake.x = Math.random() * width; }
+        if (flake.x > width + 4) flake.x = -4;
+        if (flake.x < -4) flake.x = width + 4;
+        context.beginPath();
+        context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+        context.fillStyle = `rgba(255,255,255,${flake.opacity})`;
+        context.shadowColor = 'rgba(170,195,220,0.9)';
+        context.shadowBlur = 3;
+        context.fill();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const onResize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [inSeason]);
+  if (!inSeason) return null;
+  return (
+    <>
+      <canvas ref={canvasRef} className="christmas-snow" aria-hidden="true" />
+      <div className="christmas-badge" aria-hidden="true">🎄 聖誕快樂</div>
+    </>
+  );
+}
+
 export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
@@ -1616,7 +1683,7 @@ export function App() {
 
   if (activeProject && activeSection) {
     return (
-      <main className={`writing-app${readingMode ? ' reading-mode' : ''}${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}>
+      <main className={`writing-app${readingMode ? ' reading-mode' : ''}${focusMode ? ' focus-mode' : ''}${showFocusChapters ? ' show-focus-chapters' : ''}${chaptersMenuOpen ? ' chapters-menu-open' : ''}`}><ChristmasSnow />
         <header className="writing-header">
           <button className="quiet-button works-menu-trigger" aria-label="開啟我的作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>我的作品</span></button>
           <button type="button" className="quiet-button chapter-menu-trigger" aria-label="開啟章節選單" aria-expanded={chaptersMenuOpen} onClick={() => setChaptersMenuOpen(true)}><span aria-hidden="true">☰</span><span>章節</span></button>
@@ -1788,7 +1855,7 @@ export function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell"><ChristmasSnow />
       <header className="app-header"><button className="quiet-button works-menu-trigger" aria-label="開啟作品選單" aria-expanded={worksMenuOpen} onClick={() => { void refreshProjects(); setWorksMenuOpen(true); }}><span aria-hidden="true">☰</span><span>作品</span></button><a className="wordmark" href={import.meta.env.BASE_URL} aria-label="雲朵手稿首頁">雲朵手稿</a><span className="header-note">故事，從這裡慢慢成形。</span><button className="theme-toggle" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀ 日間" : "☾ 夜間"}</button><button className="header-info-link" onClick={() => setAboutOpen(true)}>關於雲朵手稿</button></header>
       {worksMenuOpen && <div className="works-menu-layer"><button className="works-menu-backdrop" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)} /><aside className="works-menu-drawer" aria-label="作品選單"><div className="works-menu-heading"><strong>我的作品</strong><button className="quiet-button" aria-label="關閉作品選單" onClick={() => setWorksMenuOpen(false)}>×</button></div><div className="works-search"><span aria-hidden="true">⌕</span><input type="text" inputMode="search" aria-label="搜尋作品名稱" placeholder="搜尋作品名稱…" value={worksSearch} onChange={(event) => setWorksSearch(event.target.value)} /><button type="button" aria-label="清除搜尋" title="清除搜尋" onClick={() => setWorksSearch('')} disabled={!worksSearch}>×</button></div><div className="works-menu-list">{!ready ? <p className="empty-state">讀取中…</p> : projects.length === 0 ? <p className="empty-state">尚無作品</p> : filteredWorks.length === 0 ? <p className="empty-state">找不到符合的作品</p> : filteredWorks.map((project) => <div className="works-menu-entry" key={project.id}><button className="works-menu-item" onClick={() => { setWorksMenuOpen(false); void openProject(project); }}><span>{project.title}</span><small>繼續寫作 →</small></button><button className="works-menu-rename" aria-label={'修改書名 ' + project.title} onClick={() => void renameProject(project)}>改名</button><button className="works-menu-delete" aria-label={'刪除作品 ' + project.title} onClick={() => void deleteProject(project)}>刪除</button></div>)}</div><button className="works-menu-create" onClick={() => setWorksMenuOpen(false)}>＋ 建立新作品（在首頁）</button></aside></div>}
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
