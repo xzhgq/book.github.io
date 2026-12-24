@@ -503,11 +503,12 @@ function AdminPage() {
   const [errorText, setErrorText] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
 
-  async function loadAll(pw: string) {
+  async function loadAll(pw: string, attempt = 0) {
     setErrorText('');
     try {
       const statsRes = await fetch('/api/stats', { headers: { 'x-admin-password': pw } });
-      if (!statsRes.ok) throw new Error('密碼錯誤。');
+      if (statsRes.status === 401) throw new Error('密碼錯誤。');
+      if (!statsRes.ok) throw new Error('連線失敗，請重新整理再試。');
       setStats(await statsRes.json().catch(() => null));
       setConfirmReset(false);
       setLoggedIn(true);
@@ -516,8 +517,13 @@ function AdminPage() {
         window.localStorage.setItem('cloud-manuscript-admin-password', pw);
       } catch { /* 忽略 */ }
     } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message !== '密碼錯誤。' && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        return loadAll(pw, attempt + 1);
+      }
       setLoggedIn(false);
-      setErrorText(error instanceof Error ? error.message : '讀取失敗。');
+      setErrorText(message === '密碼錯誤。' ? message : '連線失敗，請重新整理再試。');
     }
   }
 
